@@ -1,5 +1,7 @@
 # LifeAfterGrad — Age-22 First-Year Reality Simulator
 
+**Live Demo:** https://justawingtip.github.io/life-after-grad/
+
 Built for **Cosmo Hacks 2026** (Middle/High School Division + GradBuddy Track).
 
 Most college cost calculators stop at total debt. **LifeAfterGrad** turns real tuition, estimated financial aid, projected starting salary, and repayment schedules from the live **GradBuddy Plan API** into a focused, 3-tab simulator of what life at age 22 actually feels like.
