@@ -1,13 +1,9 @@
 import { useState } from 'react';
 import {
-  AlertTriangle,
   Check,
   ChevronDown,
   Copy,
   ExternalLink,
-  Lightbulb,
-  MessageCircleHeart,
-  Zap,
 } from 'lucide-react';
 import {
   BudgetSimulation,
@@ -110,24 +106,26 @@ export function TrapsAndParentTab({
   return (
     <div className="tab-stack">
       {/* 1. The Month-7 Lease Trap */}
-      <section className="card" aria-label={t.trapTitle}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <AlertTriangle size={18} color="#d96b43" aria-hidden="true" />
-          <h2 className="section-heading">{t.trapTitle}</h2>
+      <section className="sheet" aria-label={t.trapTitle}>
+        <div className="section-bar-head">
+          <div>
+            <h2 className="section-heading">{t.trapTitle}</h2>
+            <p className="section-sub">{t.trapSub}</p>
+          </div>
+          <span className="mono-label">01 / {lang === 'en' ? 'LEASE TRAP' : '租约陷阱'}</span>
         </div>
-        <p className="section-sub">{t.trapSub}</p>
 
         <div className="trap-compare tabular">
           <div className="trap-card illusion">
-            <span className="trap-label">{t.graceLabel}</span>
+            <span className="mono-label">{t.graceLabel}</span>
             <p className="trap-val">{formatMoney(animGrace, true)}/mo</p>
             <p className="trap-note">{t.graceNote}</p>
           </div>
-          <div className="trap-drop-badge">
+          <div className="trap-drop-badge mono">
             <span>−{formatMoney(animDrop)}/mo</span>
           </div>
           <div className={`trap-card reality${sim.postGraceMonthlySurplus < 0 ? ' danger' : ''}`}>
-            <span className="trap-label">{t.afterCliffLabel}</span>
+            <span className="mono-label">{t.afterCliffLabel}</span>
             <p className="trap-val">{formatMoney(animAfter, true)}/mo</p>
             <p className="trap-note">{t.afterCliffNote}</p>
           </div>
@@ -137,11 +135,11 @@ export function TrapsAndParentTab({
 
         {/* One Bad Month */}
         <div className="shock-block">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 6 }}>
-            <Zap size={15} color="#d96b43" aria-hidden="true" />
-            <h3 className="section-heading" style={{ fontSize: '1.06rem' }}>
+          <div className="section-bar-head" style={{ marginBottom: 8 }}>
+            <h3 className="section-heading" style={{ fontSize: '1.08rem' }}>
               {t.shocksTitle}
             </h3>
+            <span className="mono-label">{lang === 'en' ? 'STRESS TEST' : '压力测试'}</span>
           </div>
           <div className="shock-grid">
             {SHOCK_EVENTS.map((ev) => {
@@ -162,7 +160,7 @@ export function TrapsAndParentTab({
                       {lang === 'en' ? ev.description : ev.descriptionZh}
                     </span>
                   </span>
-                  <span className="shock-amt tabular">-{formatMoney(ev.amount)}</span>
+                  <span className="shock-amt tabular mono">-{formatMoney(ev.amount)}</span>
                 </button>
               );
             })}
@@ -194,7 +192,7 @@ export function TrapsAndParentTab({
         <details className="math-drawer">
           <summary className="math-drawer-summary">
             <span>{t.chartDrawerLabel}</span>
-            <ChevronDown size={16} className="drawer-chevron" aria-hidden="true" />
+            <ChevronDown size={15} strokeWidth={1.6} className="drawer-chevron" aria-hidden="true" />
           </summary>
 
           <div className="math-drawer-body">
@@ -267,8 +265,8 @@ export function TrapsAndParentTab({
         </details>
       </section>
 
-      {/* 2. The Parent Talk */}
-      <section className="card parent-talk-card" aria-label={t.parentTalkTitle}>
+      {/* 2. The Parent Talk — Editorial Memo Sheet */}
+      <section className="sheet" aria-label={t.parentTalkTitle}>
         <div
           style={{
             display: 'flex',
@@ -279,25 +277,28 @@ export function TrapsAndParentTab({
           }}
         >
           <div style={{ maxWidth: 620 }}>
-            <h2
-              className="section-heading"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
-            >
-              <MessageCircleHeart size={18} color="#d96b43" aria-hidden="true" />
-              <span>{t.parentTalkTitle}</span>
+            <span className="mono-label">02 / {lang === 'en' ? 'THE CONVERSATION' : '家庭沟通'}</span>
+            <h2 className="section-heading" style={{ marginTop: 4 }}>
+              {t.parentTalkTitle}
             </h2>
             <p className="section-sub">{t.parentTalkSub}</p>
           </div>
           <button type="button" className="btn-primary" onClick={() => void handleCopyTalk()}>
-            {copiedTalk ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+            {copiedTalk ? <Check size={14} strokeWidth={1.7} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.6} aria-hidden="true" />}
             <span>{copiedTalk ? t.parentTalkCopied : t.parentTalkCopyBtn}</span>
           </button>
         </div>
 
-        <pre className="parent-talk-box">{parentTalkMsg}</pre>
+        <div className="memo-frame">
+          <div className="memo-head mono">
+            <span>{lang === 'en' ? 'MEMO · BEFORE MAY 1' : '备忘 · 5 月 1 日前'}</span>
+            <span>{plan.context.college_name}</span>
+          </div>
+          <pre className="parent-talk-box">{parentTalkMsg}</pre>
+        </div>
 
         <div className="talk-questions">
-          <span className="talk-questions-label">{t.parentTalkQuestionsTitle}</span>
+          <span className="mono-label">{t.parentTalkQuestionsTitle}</span>
           <ul>
             {questions.map((q, i) => (
               <li key={i}>{q}</li>
@@ -307,12 +308,18 @@ export function TrapsAndParentTab({
       </section>
 
       {/* 3. Official 4-Year Receipt & GradBuddy Plan */}
-      <section className="card" aria-label={t.advisorTitle}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Lightbulb size={18} color="#d96b43" aria-hidden="true" />
-          <h2 className="section-heading">{t.advisorTitle}</h2>
+      <section className="sheet" aria-label={t.advisorTitle}>
+        <div className="section-bar-head">
+          <div>
+            <span className="mono-label">03 / {lang === 'en' ? 'OFFICIAL RECEIPT' : '官方底账'}</span>
+            <h2 className="section-heading" style={{ marginTop: 4 }}>
+              {t.advisorTitle}
+            </h2>
+          </div>
+          <span className="mono-label">GRADBUDDY API</span>
         </div>
-        <p style={{ margin: '10px 0 4px', fontWeight: 600 }}>{plan.explanation.title}</p>
+
+        <p style={{ margin: '12px 0 4px', fontWeight: 600 }}>{plan.explanation.title}</p>
         <p className="section-sub">{plan.explanation.lead}</p>
 
         <ul className="advisor-list">
@@ -331,8 +338,8 @@ export function TrapsAndParentTab({
         {showQuickFix && (
           <button
             type="button"
-            className="btn-secondary solid"
-            style={{ marginTop: 12 }}
+            className="btn-primary"
+            style={{ marginTop: 14 }}
             onClick={onApplyQuickFix}
           >
             {t.applyFixBtn}
@@ -375,17 +382,17 @@ export function TrapsAndParentTab({
               href={plan.link.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-secondary solid"
+              className="btn-primary"
             >
               <span>{t.openGradBuddy}</span>
-              <ExternalLink size={14} aria-hidden="true" />
+              <ExternalLink size={13} strokeWidth={1.7} aria-hidden="true" />
             </a>
             <button type="button" className="btn-secondary" onClick={() => void handleCopyLink()}>
-              {copiedLink ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              {copiedLink ? <Check size={13} strokeWidth={1.7} aria-hidden="true" /> : <Copy size={13} strokeWidth={1.6} aria-hidden="true" />}
               <span>{copiedLink ? t.copied : t.copyLink}</span>
             </button>
           </div>
-          <span className="partner-tag">partner: lifeaftergrad</span>
+          <span className="mono-label">PARTNER: LIFEAFTERGRAD</span>
         </div>
       </section>
     </div>

@@ -3,9 +3,6 @@ import {
   AlertTriangle,
   Loader2,
   RefreshCw,
-  Scale,
-  ShieldAlert,
-  UserRound,
 } from 'lucide-react';
 import {
   fetchCollegesByState,
@@ -673,8 +670,6 @@ export default function App() {
     }
   };
 
-  const activeTabIndex = TAB_ORDER.indexOf(activeTab);
-
   const enterSimulator = (targetTab: ActiveTab = 'life') => {
     setActiveTab(targetTab);
     setView('simulator');
@@ -696,6 +691,8 @@ export default function App() {
         onEnterSimulator={enterSimulator}
         onPickPresetAndEnter={handlePickPresetFromIntro}
         dataReady={Boolean(plan)}
+        previewPlan={plan}
+        previewSim={simulation}
       />
     );
   }
@@ -735,14 +732,12 @@ export default function App() {
           className="tabs-bar"
           role="tablist"
           aria-label="Simulator views"
-          style={{ ['--active-idx' as string]: activeTabIndex }}
         >
-          <span className="tab-glider" aria-hidden="true" />
           {([
-            { id: 'life', label: t.tabLife, Icon: UserRound },
-            { id: 'compare', label: t.tabCompare, Icon: Scale },
-            { id: 'traps', label: t.tabTraps, Icon: ShieldAlert },
-          ] as const).map(({ id, label, Icon }, idx) => (
+            { id: 'life', num: '01', label: t.tabLife },
+            { id: 'compare', num: '02', label: t.tabCompare },
+            { id: 'traps', num: '03', label: t.tabTraps },
+          ] as const).map(({ id, num, label }, idx) => (
             <button
               key={id}
               id={`tab-${id}`}
@@ -755,10 +750,10 @@ export default function App() {
               onClick={() => setActiveTab(id)}
               onKeyDown={(e) => handleTabKeyDown(e, idx)}
             >
-              <Icon size={15} aria-hidden="true" />
+              <span className="tab-num mono">{num}</span>
               <span>{label}</span>
               {id === 'compare' && pinned.length > 0 && (
-                <span className="badge-count tabular">{pinned.length}</span>
+                <span className="nav-count tabular">{pinned.length}</span>
               )}
             </button>
           ))}

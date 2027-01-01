@@ -2,16 +2,8 @@ import { useState } from 'react';
 import {
   ArrowRight,
   Bookmark,
-  Briefcase,
-  Car,
   Check,
   ChevronDown,
-  Clock,
-  Home,
-  Plane,
-  Sparkles,
-  Sunrise,
-  UtensilsCrossed,
 } from 'lucide-react';
 import { CITIES, CityProfile } from '../data/cities';
 import {
@@ -88,7 +80,7 @@ function getFridayStory(weekly: number, flightDays: number | null, lang: Lang): 
   const flightPart =
     flightDays === null
       ? lang === 'en'
-        ? " A $420 flight home means putting it on a card."
+        ? ' A $420 flight home means putting it on a card.'
         : ' 回家过节的 $420 机票只能先刷信用卡。'
       : lang === 'en'
         ? ` A $420 flight home takes ${flightDays} days of free cash.`
@@ -152,54 +144,56 @@ export function PaydayRealityTab({
   const tierInfo = TIER_COPY[sim.comfortTier][lang];
   const positive = sim.weeklyFreeCash >= 0;
   const loanClockPct = Math.min(100, (sim.workForLoanMinutes / 480) * 100);
-  const markerLeftPct = Math.max(12, Math.min(88, loanClockPct));
   const workHrs = Math.floor(sim.workForLoanMinutes / 60);
   const workMins = sim.workForLoanMinutes % 60;
   const isCommuting = input.housing === 'off_campus_with_family';
 
   const grossBase = Math.max(1, sim.grossMonthly);
   const segs = [
-    { key: 'tax', label: lang === 'en' ? 'Taxes' : '税费', val: sim.taxesMonthly, color: '#64748b' },
+    { key: 'tax', label: lang === 'en' ? 'Taxes' : '税费', val: sim.taxesMonthly, color: '#6b6a64' },
     {
       key: 'ded',
       label: lang === 'en' ? '401(k)/Ins.' : '养老/医保',
       val: sim.retirement401kMonthly + sim.healthInsuranceMonthly,
-      color: '#8f6aa8',
+      color: '#9c9a92',
     },
     {
       key: 'loan',
       label: t.loanPay,
       val: sim.selectedRepayment.monthlyPayment,
-      color: '#275882',
+      color: '#111110',
     },
     {
       key: 'rent',
       label: lang === 'en' ? 'Rent+Util' : '房租水电',
       val: sim.housingMonthly,
-      color: '#d96b43',
+      color: '#c84b28',
     },
     {
       key: 'life',
       label: lang === 'en' ? 'Food+Commute' : '饮食通勤',
       val: sim.foodMonthly + sim.transitMonthly + sim.baseLivingMonthly,
-      color: '#d49a2a',
+      color: '#c79c52',
     },
     {
       key: 'save',
       label: lang === 'en' ? 'Free cash' : '自由结余',
       val: Math.max(0, sim.surplusMonthly),
-      color: '#1c7c59',
+      color: '#166549',
     },
   ];
   const activeSegObj = segs.find((s) => s.key === hoveredSeg) ?? null;
 
   return (
     <div className="tab-stack">
-      {/* 1. Age-22 Verdict Hero */}
-      <section className={`card hero-card mood-${sim.comfortTier}`} aria-label={tierInfo.label}>
+      {/* 1. Age-22 Verdict Sheet */}
+      <section className="sheet verdict-sheet" aria-label={tierInfo.label}>
         <div className="hero-top">
           <div className="hero-meta-row">
-            <span className={`tier-chip tier-${sim.comfortTier}`}>{tierInfo.label}</span>
+            <span className={`state-tag state-${sim.comfortTier}`}>
+              <span className="status-dot" aria-hidden="true" />
+              <span>{tierInfo.label}</span>
+            </span>
             <label htmlFor="hero-city" className="visually-hidden">
               {t.cityLabel}
             </label>
@@ -223,10 +217,10 @@ export function PaydayRealityTab({
           <button
             type="button"
             className={`btn-secondary${isPinned ? ' solid' : ''}`}
-            style={{ minBlockSize: 34, padding: '0 12px', fontSize: '0.8rem' }}
+            style={{ minBlockSize: 34, padding: '0 12px', fontSize: '0.79rem' }}
             onClick={onPinScenario}
           >
-            {isPinned ? <Check size={14} aria-hidden="true" /> : <Bookmark size={14} aria-hidden="true" />}
+            {isPinned ? <Check size={13} strokeWidth={1.8} aria-hidden="true" /> : <Bookmark size={13} strokeWidth={1.6} aria-hidden="true" />}
             <span>{isPinned ? t.pinnedBtn : t.pinBtn}</span>
           </button>
         </div>
@@ -256,14 +250,15 @@ export function PaydayRealityTab({
           </p>
         </div>
 
-        <div className="reality-section-label">{t.verdictFourTitle}</div>
-        <div className="reality-grid">
-          {/* Q1: Move out */}
-          <article className="reality-card">
-            <div className="insight-head">
-              <Home size={14} aria-hidden="true" />
-              <span>{t.qMoveOut}</span>
-            </div>
+        {/* 2x2 Architectural Hairline Matrix */}
+        <div className="matrix-header">
+          <span className="mono-label">{t.verdictFourTitle}</span>
+          <span className="mono-label">01 — 04</span>
+        </div>
+        <div className="reality-matrix">
+          {/* 01 Move out */}
+          <article className="matrix-cell">
+            <span className="cell-index mono">01 / {t.qMoveOut}</span>
             <p
               className={`reality-status ${
                 sim.landlordCheck.exempt || sim.landlordCheck.passed ? 'pass' : 'fail'
@@ -306,24 +301,18 @@ export function PaydayRealityTab({
             </p>
           </article>
 
-          {/* Q2: Work-for-loan clock */}
-          <article className="reality-card">
-            <div className="insight-head">
-              <Clock size={14} aria-hidden="true" />
-              <span>{t.qClock}</span>
-            </div>
+          {/* 02 Workday Clock */}
+          <article className="matrix-cell">
+            <span className="cell-index mono">02 / {t.qClock}</span>
             <p className="reality-big tabular">{sim.ownPaycheckTime}</p>
             <div className="clock-meter">
-              <span className="clock-marker tabular" style={{ left: `${markerLeftPct}%` }}>
-                {sim.ownPaycheckTime}
-              </span>
               <div className="clock-track" aria-hidden="true">
                 <div className="clock-fill" style={{ width: `${loanClockPct}%` }} />
               </div>
-              <div className="clock-labels tabular">
-                <span>9:00 AM</span>
-                <span>{lang === 'en' ? 'Loans vs you' : '学贷 / 自己'}</span>
-                <span>5:00 PM</span>
+              <div className="clock-labels tabular mono">
+                <span>09:00</span>
+                <span>{lang === 'en' ? 'DEBT → YOU' : '学贷 → 自己'}</span>
+                <span>17:00</span>
               </div>
             </div>
             <p className="insight-copy">
@@ -333,12 +322,9 @@ export function PaydayRealityTab({
             </p>
           </article>
 
-          {/* Q3: Friday Night */}
-          <article className="reality-card">
-            <div className="insight-head">
-              <UtensilsCrossed size={14} aria-hidden="true" />
-              <span>{t.qFriday}</span>
-            </div>
+          {/* 03 Friday Night */}
+          <article className="matrix-cell">
+            <span className="cell-index mono">03 / {t.qFriday}</span>
             <p className={`reality-big tabular ${positive ? 'pass' : 'fail'}`}>
               {formatMoney(animWeekly, true)}
               <span className="reality-unit">{lang === 'en' ? '/wk' : '/周'}</span>
@@ -348,12 +334,9 @@ export function PaydayRealityTab({
             </p>
           </article>
 
-          {/* Q4: Walk-Away Power */}
-          <article className="reality-card">
-            <div className="insight-head">
-              <Briefcase size={14} aria-hidden="true" />
-              <span>{t.qQuit}</span>
-            </div>
+          {/* 04 Walk-Away Power */}
+          <article className="matrix-cell">
+            <span className="cell-index mono">04 / {t.qQuit}</span>
             <p
               className={`reality-status ${
                 sim.walkAwayStatus === 'free'
@@ -392,7 +375,7 @@ export function PaydayRealityTab({
               {t.mathDrawerLabelPrefix} {formatMoney(sim.grossAnnual)}{' '}
               {t.mathDrawerLabelSuffix}
             </span>
-            <ChevronDown size={16} className="drawer-chevron" aria-hidden="true" />
+            <ChevronDown size={15} strokeWidth={1.6} className="drawer-chevron" aria-hidden="true" />
           </summary>
 
           <div className="math-drawer-body">
@@ -423,8 +406,8 @@ export function PaydayRealityTab({
                     {Math.round((activeSegObj.val / grossBase) * 100)}%
                   </span>
                 ) : (
-                  <span className="tabular">
-                    {formatMoney(sim.grossMonthly)}/mo {lang === 'en' ? 'gross' : '税前'}
+                  <span className="tabular mono">
+                    {formatMoney(sim.grossMonthly)}/mo {lang === 'en' ? 'GROSS' : '税前'}
                   </span>
                 )}
               </div>
@@ -487,16 +470,13 @@ export function PaydayRealityTab({
       </section>
 
       {/* 2. You're Still 18 — 4 Flip Switches */}
-      <section className="card buyback-card" aria-label={t.buyBackTitle}>
-        <div>
-          <h2
-            className="section-heading"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
-          >
-            <Sunrise size={18} color="#1c7c59" aria-hidden="true" />
-            <span>{t.buyBackTitle}</span>
-          </h2>
-          <p className="section-sub">{t.buyBackSub}</p>
+      <section className="sheet buyback-sheet" aria-label={t.buyBackTitle}>
+        <div className="section-bar-head">
+          <div>
+            <h2 className="section-heading">{t.buyBackTitle}</h2>
+            <p className="section-sub">{t.buyBackSub}</p>
+          </div>
+          <span className="mono-label">{lang === 'en' ? 'LEVERS' : '翻盘开关'}</span>
         </div>
 
         <div className="buyback-pills four">
@@ -511,8 +491,8 @@ export function PaydayRealityTab({
               <span className="move-pill-title">{t.moveCommute}</span>
               <span className="move-pill-sub">{t.moveCommuteSub}</span>
             </span>
-            <span className="move-check" aria-hidden="true">
-              {isCommuting && <Check size={13} />}
+            <span className="move-box mono" aria-hidden="true">
+              {isCommuting ? '✓' : '+'}
             </span>
           </button>
 
@@ -560,8 +540,8 @@ export function PaydayRealityTab({
                 <span className="move-pill-title">{move.title}</span>
                 <span className="move-pill-sub tabular">{move.sub}</span>
               </span>
-              <span className="move-check" aria-hidden="true">
-                {move.active && <Check size={13} />}
+              <span className="move-box mono" aria-hidden="true">
+                {move.active ? '✓' : '+'}
               </span>
             </button>
           ))}
@@ -571,24 +551,24 @@ export function PaydayRealityTab({
           <div role="status" className="reclaimed-bar tabular">
             {reclaimed.minutesReclaimed > 0 && (
               <span className="reclaimed-stat">
-                <span className="reclaimed-label">{t.clockReclaimedLabel}:</span>
-                <span className="reclaimed-val">
+                <span className="reclaimed-label">{t.clockReclaimedLabel}</span>
+                <span className="reclaimed-val mono">
                   {reclaimed.fromClock} → {reclaimed.toClock} (−{reclaimed.minutesReclaimed}m)
                 </span>
               </span>
             )}
             {reclaimed.monthsSooner > 0 && (
               <span className="reclaimed-stat">
-                <span className="reclaimed-label">{t.debtFreeEarlierLabel}:</span>
-                <span className="reclaimed-val">
+                <span className="reclaimed-label">{t.debtFreeEarlierLabel}</span>
+                <span className="reclaimed-val mono">
                   {reclaimed.monthsSooner} {t.monthsUnit}
                 </span>
               </span>
             )}
             {reclaimed.totalSaved > 50 && (
               <span className="reclaimed-stat">
-                <span className="reclaimed-label">{t.staysYoursLabel}:</span>
-                <span className="reclaimed-val">+{formatMoney(reclaimed.totalSaved)}</span>
+                <span className="reclaimed-label">{t.staysYoursLabel}</span>
+                <span className="reclaimed-val mono">+{formatMoney(reclaimed.totalSaved)}</span>
               </span>
             )}
           </div>
@@ -598,18 +578,18 @@ export function PaydayRealityTab({
 
         <button type="button" className="jump-compare-link" onClick={onOpenCompare}>
           <span>{t.buyBackJumpLink}</span>
-          <ArrowRight size={14} aria-hidden="true" />
+          <ArrowRight size={14} strokeWidth={1.6} aria-hidden="true" />
         </button>
       </section>
 
       {/* 3. Everyday Lifestyle Tradeoffs */}
-      <section className="card" aria-label={t.lifeChoicesTitle}>
+      <section className="sheet" aria-label={t.lifeChoicesTitle}>
         <h2 className="section-heading">{t.lifeChoicesTitle}</h2>
         <p className="section-sub">{lang === 'en' ? city.costNote : city.costNoteZh}</p>
 
         <div className="choices-grid">
           <fieldset className="choice-group">
-            <legend className="choice-legend">{t.housingPick}</legend>
+            <legend className="choice-legend mono">{t.housingPick}</legend>
             <div className="seg-col">
               {([
                 { id: 'family', label: t.familyOpt, cost: Math.round(city.utilitiesInternet * 0.55) },
@@ -632,7 +612,7 @@ export function PaydayRealityTab({
                   onClick={() => onLifestyleChange('housing', opt.id)}
                 >
                   <span>{opt.label}</span>
-                  <span className="tabular" style={{ color: 'var(--muted)', fontSize: '0.78rem' }}>
+                  <span className="tabular seg-cost">
                     {formatMoney(opt.cost)}
                   </span>
                 </button>
@@ -641,7 +621,7 @@ export function PaydayRealityTab({
           </fieldset>
 
           <fieldset className="choice-group">
-            <legend className="choice-legend">{t.foodPick}</legend>
+            <legend className="choice-legend mono">{t.foodPick}</legend>
             <div className="seg-col">
               {([
                 { id: 'cook', label: t.cookOpt, mult: 0.9 },
@@ -656,7 +636,7 @@ export function PaydayRealityTab({
                   onClick={() => onLifestyleChange('food', opt.id)}
                 >
                   <span>{opt.label}</span>
-                  <span className="tabular" style={{ color: 'var(--muted)', fontSize: '0.78rem' }}>
+                  <span className="tabular seg-cost">
                     {formatMoney(city.groceryBase * opt.mult)}
                   </span>
                 </button>
@@ -665,7 +645,7 @@ export function PaydayRealityTab({
           </fieldset>
 
           <fieldset className="choice-group">
-            <legend className="choice-legend">{t.transitPick}</legend>
+            <legend className="choice-legend mono">{t.transitPick}</legend>
             <div className="seg-col">
               {([
                 { id: 'transit', label: t.transitOpt, cost: city.transitPass },
@@ -679,7 +659,7 @@ export function PaydayRealityTab({
                   onClick={() => onLifestyleChange('transit', opt.id)}
                 >
                   <span>{opt.label}</span>
-                  <span className="tabular" style={{ color: 'var(--muted)', fontSize: '0.78rem' }}>
+                  <span className="tabular seg-cost">
                     {formatMoney(opt.cost)}
                   </span>
                 </button>
@@ -725,90 +705,68 @@ export function PaydayRealityTab({
         </div>
       </section>
 
-      {/* 4. What This Debt Costs Your Twenties */}
-      <section className="card" aria-label={t.freedomHeading}>
-        <div className="freedom-banner" style={{ marginBottom: 0 }}>
-          <div className="freedom-top">
-            <div>
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  color: 'var(--emerald)',
-                }}
-              >
-                <Sparkles size={13} aria-hidden="true" />
-                <span>{t.freedomHeading}</span>
-              </div>
-              <p className="freedom-age tabular">
-                {sim.freedomDay.isDebtFreeAtGrad
-                  ? t.freedomAtGrad
-                  : lang === 'en'
-                    ? `Debt-free at age ${sim.freedomDay.debtFreeAge} (${sim.freedomDay.debtFreeYear})`
-                    : `${sim.freedomDay.debtFreeAge} 岁彻底还清（${sim.freedomDay.debtFreeYear} 年）`}
-              </p>
-            </div>
-            {!sim.freedomDay.isDebtFreeAtGrad && sim.freedomDay.instantMonthlyRaise > 0 && (
-              <span className="freedom-raise-pill tabular">
-                {lang === 'en'
-                  ? `Instant +${formatMoney(sim.freedomDay.instantMonthlyRaise)}/mo raise`
-                  : `那天相当于每月涨薪 +${formatMoney(sim.freedomDay.instantMonthlyRaise)}`}
-              </span>
-            )}
+      {/* 4. Ink Anchor Block: Debt-Free Horizon */}
+      <section className="ink-banner" aria-label={t.freedomHeading}>
+        <div className="freedom-top">
+          <div>
+            <span className="ink-eyebrow mono">{t.freedomHeading}</span>
+            <p className="ink-banner-age tabular">
+              {sim.freedomDay.isDebtFreeAtGrad
+                ? t.freedomAtGrad
+                : lang === 'en'
+                  ? `Debt-free at age ${sim.freedomDay.debtFreeAge} (${sim.freedomDay.debtFreeYear})`
+                  : `${sim.freedomDay.debtFreeAge} 岁彻底还清（${sim.freedomDay.debtFreeYear} 年）`}
+            </p>
           </div>
-
-          <p className="freedom-sub tabular">
-            {sim.freedomDay.isDebtFreeAtGrad
-              ? t.freedomAtGradSub
-              : lang === 'en'
-                ? `Every month until age ${sim.freedomDay.debtFreeAge}, that payment leaves your checking account. Once it stops, you get +${formatMoney(
-                    sim.freedomDay.instantAnnualRaise
-                  )}/yr back.`
-                : `在 ${sim.freedomDay.debtFreeAge} 岁之前，这笔钱每个月都要准时扣走；还清那天起，每年立刻多出 +${formatMoney(
-                    sim.freedomDay.instantAnnualRaise
-                  )} 真正归你支配。`}
-          </p>
-
           {!sim.freedomDay.isDebtFreeAtGrad && sim.freedomDay.instantMonthlyRaise > 0 && (
-            <div className="dream-chips tabular">
-              {sim.freedomDay.monthsToReliableCar && (
-                <span className="dream-chip">
-                  <Car size={13} aria-hidden="true" />
-                  <span>
-                    {lang === 'en'
-                      ? `${sim.freedomDay.monthsToReliableCar} mo → $12k reliable used car`
-                      : `${sim.freedomDay.monthsToReliableCar} 个月全款买 $12k 靠谱二手车`}
-                  </span>
-                </span>
-              )}
-              {sim.freedomDay.tripsPerYear > 0 && (
-                <span className="dream-chip">
-                  <Plane size={13} aria-hidden="true" />
-                  <span>
-                    {lang === 'en'
-                      ? `${sim.freedomDay.tripsPerYear} Thanksgiving flights home / yr`
-                      : `每年 ${sim.freedomDay.tripsPerYear} 张感恩节回家机票`}
-                  </span>
-                </span>
-              )}
-              {sim.freedomDay.monthsOfRentCovered !== null && (
-                <span className="dream-chip">
-                  <Home size={13} aria-hidden="true" />
-                  <span>
-                    {lang === 'en'
-                      ? `${sim.freedomDay.monthsOfRentCovered} mo of rent freed every year`
-                      : `每年等于白省出 ${sim.freedomDay.monthsOfRentCovered} 个月房租`}
-                  </span>
-                </span>
-              )}
-            </div>
+            <span className="ink-raise-tag mono tabular">
+              {lang === 'en'
+                ? `+${formatMoney(sim.freedomDay.instantMonthlyRaise)}/MO RAISE`
+                : `每月解放 +${formatMoney(sim.freedomDay.instantMonthlyRaise)}`}
+            </span>
           )}
         </div>
+
+        <p className="ink-banner-sub tabular">
+          {sim.freedomDay.isDebtFreeAtGrad
+            ? t.freedomAtGradSub
+            : lang === 'en'
+              ? `Every month until age ${sim.freedomDay.debtFreeAge}, that payment leaves your checking account. Once it stops, you get +${formatMoney(
+                  sim.freedomDay.instantAnnualRaise
+                )}/yr back.`
+              : `在 ${sim.freedomDay.debtFreeAge} 岁之前，这笔钱每个月都要准时扣走；还清那天起，每年立刻多出 +${formatMoney(
+                  sim.freedomDay.instantAnnualRaise
+                )} 真正归你支配。`}
+        </p>
+
+        {!sim.freedomDay.isDebtFreeAtGrad && sim.freedomDay.instantMonthlyRaise > 0 && (
+          <div className="ink-metrics-row tabular">
+            {sim.freedomDay.monthsToReliableCar && (
+              <div className="ink-metric">
+                <span className="ink-metric-val">{sim.freedomDay.monthsToReliableCar} mo</span>
+                <span className="ink-metric-label">
+                  {lang === 'en' ? '$12k reliable used car' : '全款买 $12k 靠谱二手车'}
+                </span>
+              </div>
+            )}
+            {sim.freedomDay.tripsPerYear > 0 && (
+              <div className="ink-metric">
+                <span className="ink-metric-val">{sim.freedomDay.tripsPerYear}× / yr</span>
+                <span className="ink-metric-label">
+                  {lang === 'en' ? 'Thanksgiving flights home' : '感恩节往返回家机票'}
+                </span>
+              </div>
+            )}
+            {sim.freedomDay.monthsOfRentCovered !== null && (
+              <div className="ink-metric">
+                <span className="ink-metric-val">{sim.freedomDay.monthsOfRentCovered} mo</span>
+                <span className="ink-metric-label">
+                  {lang === 'en' ? 'of rent freed every year' : '每年白省出的房租月数'}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );

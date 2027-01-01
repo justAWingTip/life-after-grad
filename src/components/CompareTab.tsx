@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Award, Loader2, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { US_STATES } from '../data/cities';
 import { BudgetSimulation, formatMoney } from '../engine/budgetEngine';
 import { Lang, UI_TEXT } from '../i18n/translations';
@@ -63,9 +63,13 @@ function getTradeoffLine(
       return `${aName} 与 ${bName} 在 22 岁的生活体感非常接近，可以更放心按校园氛围和专业资源挑。`;
     }
     if (aWins) {
+      const minPart =
+        Math.abs(minDiff) > 0
+          ? `，每天少替学贷白干 ${Math.abs(minDiff)} 分钟`
+          : '';
       return `目前还是 ${aName} 更宽裕：每周比 ${bName} 多出约 ${formatMoney(
         Math.abs(weeklyDiff)
-      )}，每天少替学贷白干 ${Math.abs(minDiff)} 分钟。`;
+      )}${minPart}。`;
     }
     const parts: string[] = [];
     if (Math.abs(weeklyDiff) > 5) parts.push(`每周多出 ${formatMoney(Math.abs(weeklyDiff))}`);
@@ -154,12 +158,9 @@ export function CompareTab({
 
   return (
     <div className="tab-stack">
-      {/* Honest Tradeoff Banner */}
-      <section className="card vs-banner" aria-label={t.compareBannerKicker}>
-        <div className="vs-kicker">
-          <Sparkles size={14} aria-hidden="true" />
-          <span>{t.compareBannerKicker}</span>
-        </div>
+      {/* Dark Ink Verdict Anchor Banner */}
+      <section className="ink-banner" aria-label={t.compareBannerKicker}>
+        <span className="ink-eyebrow mono">{t.compareBannerKicker}</span>
         {comparePlan && compareSim ? (
           <p className="vs-headline">
             {getTradeoffLine(
@@ -171,13 +172,13 @@ export function CompareTab({
             )}
           </p>
         ) : loadingCompare ? (
-          <p className="vs-headline" style={{ color: 'var(--muted)' }}>
+          <p className="vs-headline muted">
             {lang === 'en'
               ? 'Pulling a real comparison school from GradBuddy…'
               : '正在从 GradBuddy 实时拉取对照学校…'}
           </p>
         ) : (
-          <p className="vs-headline" style={{ color: 'var(--muted)' }}>
+          <p className="vs-headline muted">
             {lang === 'en'
               ? 'Pick any second college below to compare your age-22 life side by side.'
               : '在右侧任意选一所学校，直接横向对比 22 岁真实生活差距。'}
@@ -188,8 +189,8 @@ export function CompareTab({
       {/* Side-by-Side Face-Off */}
       <div className="vs-grid">
         {/* Option A */}
-        <section className="card vs-card" aria-label={t.compareOptA}>
-          <span className="vs-badge">{t.compareOptA}</span>
+        <section className="sheet vs-card" aria-label={t.compareOptA}>
+          <span className="mono-label">{t.compareOptA}</span>
           <h2 className="vs-school-title">{primaryPlan.context.college_name}</h2>
           <p className="vs-school-sub tabular">
             {primaryPlan.person.major} · {primaryPlan.context.state} ·{' '}
@@ -270,13 +271,13 @@ export function CompareTab({
         </section>
 
         {/* Option B */}
-        <section className="card vs-card reality-side" aria-label={t.compareOptB}>
+        <section className="sheet vs-card reality-side" aria-label={t.compareOptB}>
           <div className="vs-head-row">
-            <span className="vs-badge alt">{t.compareOptB}</span>
+            <span className="mono-label accent-ink">{t.compareOptB}</span>
             <button
               type="button"
-              className="pill-btn"
-              style={{ minBlockSize: 28, padding: '0 10px', fontSize: '0.74rem' }}
+              className="btn-secondary"
+              style={{ minBlockSize: 28, padding: '0 10px', fontSize: '0.73rem' }}
               disabled={loadingCompare}
               onClick={onAutoInStatePublic}
             >
@@ -342,18 +343,18 @@ export function CompareTab({
               <span>{compareError}</span>
               <button
                 type="button"
-                className="pill-btn"
-                style={{ minBlockSize: 28, padding: '0 10px', fontSize: '0.74rem' }}
+                className="btn-ghost-icon"
+                aria-label="Retry"
                 onClick={onRetryCompare}
               >
-                <RefreshCw size={12} aria-hidden="true" />
+                <RefreshCw size={13} strokeWidth={1.6} aria-hidden="true" />
               </button>
             </div>
           )}
 
           {loadingCompare && !compareSim ? (
             <div className="loading-state" style={{ minHeight: 190 }}>
-              <Loader2 size={18} className="spin" aria-hidden="true" />
+              <Loader2 size={16} className="spin" aria-hidden="true" />
               <span>{t.updatingBtn}</span>
             </div>
           ) : comparePlan && compareSim ? (
@@ -433,11 +434,11 @@ export function CompareTab({
 
               <button
                 type="button"
-                className="btn-secondary solid"
+                className="btn-primary"
                 style={{ width: '100%', marginTop: 6 }}
                 onClick={onSwapToCompare}
               >
-                <ArrowRightLeft size={14} aria-hidden="true" />
+                <ArrowRightLeft size={14} strokeWidth={1.6} aria-hidden="true" />
                 <span>{t.switchMainBtn}</span>
               </button>
             </>
@@ -446,7 +447,7 @@ export function CompareTab({
       </div>
 
       {/* Saved Shortlist (up to 3) */}
-      <section className="card" aria-label={t.shortlistTitle}>
+      <section className="sheet" aria-label={t.shortlistTitle}>
         <div
           style={{
             display: 'flex',
@@ -462,7 +463,7 @@ export function CompareTab({
           </div>
           {pinned.length > 0 && (
             <button type="button" className="btn-secondary" onClick={onClearPins}>
-              <Trash2 size={14} aria-hidden="true" />
+              <Trash2 size={13} strokeWidth={1.6} aria-hidden="true" />
               <span>{t.clearAll}</span>
             </button>
           )}
@@ -493,8 +494,8 @@ export function CompareTab({
                     </div>
                     <button
                       type="button"
-                      className="pill-btn"
-                      style={{ minBlockSize: 28, padding: '0 9px', fontSize: '0.73rem' }}
+                      className="nav-link-btn mono"
+                      style={{ fontSize: '0.72rem' }}
                       onClick={() => onRemovePin(item.id)}
                     >
                       {t.remove}
@@ -504,15 +505,13 @@ export function CompareTab({
                   {(isBestCash || isLowestInt) && (
                     <div className="winner-row">
                       {isBestCash && (
-                        <span className="winner-badge">
-                          <Award size={11} aria-hidden="true" />
-                          <span>{lang === 'en' ? 'Best Cash Flow' : '最优现金流'}</span>
+                        <span className="winner-badge mono">
+                          {lang === 'en' ? 'BEST CASH FLOW' : '最优现金流'}
                         </span>
                       )}
                       {isLowestInt && (
-                        <span className="winner-badge">
-                          <Award size={11} aria-hidden="true" />
-                          <span>{lang === 'en' ? 'Lowest Interest' : '最低利息'}</span>
+                        <span className="winner-badge mono">
+                          {lang === 'en' ? 'LOWEST INTEREST' : '最低利息'}
                         </span>
                       )}
                     </div>

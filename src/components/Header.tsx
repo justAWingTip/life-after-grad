@@ -1,4 +1,3 @@
-import { BookOpenText, Compass, Globe, Scale } from 'lucide-react';
 import { Lang, UI_TEXT } from '../i18n/translations';
 
 interface HeaderProps {
@@ -18,40 +17,37 @@ export function Header({
 }: HeaderProps) {
   const t = UI_TEXT[lang];
   return (
-    <header className="site-header">
+    <header className="masthead">
       <a href="#main-heading" className="skip-link visually-hidden">
         {t.skipToMain}
       </a>
       <button type="button" className="brand-home-btn" onClick={onBackToIntro}>
-        <span className="brand-mark" aria-hidden="true">
-          <Compass size={20} />
-        </span>
+        <span className="brand-seal" aria-hidden="true" />
         <span className="brand-text-col">
-          <h1 id="main-heading" tabIndex={-1} className="brand-title">
+          <h1 id="main-heading" tabIndex={-1} className="wordmark">
             LifeAfterGrad
           </h1>
-          <span className="brand-subtitle">{t.brandSubtitle}</span>
+          <span className="wordmark-sub">{t.brandSubtitle}</span>
         </span>
       </button>
 
-      <nav aria-label={lang === 'en' ? 'Utilities' : '快捷操作'} className="header-actions">
-        <button type="button" className="pill-btn" onClick={onBackToIntro}>
-          <BookOpenText size={14} aria-hidden="true" />
-          <span>{t.backToStoryBtn}</span>
+      <nav aria-label={lang === 'en' ? 'Utilities' : '快捷操作'} className="masthead-actions">
+        <button type="button" className="nav-link-btn" onClick={onBackToIntro}>
+          {t.backToStoryBtn}
         </button>
-        <button type="button" className="pill-btn" onClick={onOpenCompare}>
-          <Scale size={14} aria-hidden="true" />
+        <span className="nav-sep" aria-hidden="true">/</span>
+        <button type="button" className="nav-link-btn" onClick={onOpenCompare}>
           <span>{t.headerCompareBtn}</span>
-          {pinnedCount > 0 && <span className="badge-count tabular">{pinnedCount}</span>}
+          {pinnedCount > 0 && <span className="nav-count tabular">{pinnedCount}</span>}
         </button>
+        <span className="nav-sep" aria-hidden="true">/</span>
         <button
           type="button"
-          className="pill-btn"
+          className="nav-link-btn mono"
           onClick={onToggleLang}
           aria-label={lang === 'en' ? 'Switch interface to Chinese' : '切换界面为英文'}
         >
-          <Globe size={14} aria-hidden="true" />
-          <span>{lang === 'en' ? '中文' : 'EN'}</span>
+          {lang === 'en' ? '中文' : 'EN'}
         </button>
       </nav>
     </header>

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Loader2, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
+import { Loader2, SlidersHorizontal, X } from 'lucide-react';
 import { US_STATES } from '../data/cities';
 import { PRESET_SCENARIOS, PresetScenario } from '../data/presets';
 import { formatMoney } from '../engine/budgetEngine';
@@ -104,23 +104,25 @@ export function SchoolBar({
   const activePreset = PRESET_SCENARIOS.find((p) => p.id === activePresetId) ?? null;
 
   return (
-    <section className="school-bar-wrap" aria-label={t.presetsLabel}>
-      <div className="preset-row">
-        <span className="preset-label">{t.presetsLabel}</span>
-        {PRESET_SCENARIOS.map((preset) => {
-          const isSelected = activePresetId === preset.id;
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              className={`preset-pill${isSelected ? ' active' : ''}`}
-              aria-pressed={isSelected}
-              onClick={() => onSelectPreset(preset)}
-            >
-              {lang === 'en' ? preset.title : preset.titleZh}
-            </button>
-          );
-        })}
+    <section className="control-strip" aria-label={t.presetsLabel}>
+      <div className="preset-strip-row">
+        <span className="mono-label">{t.presetsLabel}</span>
+        <div className="preset-tabs">
+          {PRESET_SCENARIOS.map((preset) => {
+            const isSelected = activePresetId === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                className={`preset-bookmark${isSelected ? ' active' : ''}`}
+                aria-pressed={isSelected}
+                onClick={() => onSelectPreset(preset)}
+              >
+                {lang === 'en' ? preset.title : preset.titleZh}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {activePreset && (
@@ -197,28 +199,28 @@ export function SchoolBar({
           className="btn-secondary"
           onClick={() => dialogRef.current?.showModal()}
         >
-          <SlidersHorizontal size={14} aria-hidden="true" />
+          <SlidersHorizontal size={13} strokeWidth={1.6} aria-hidden="true" />
           <span>{t.aidBtn}</span>
-          {activeAidCount > 0 && <span className="badge-count tabular">{activeAidCount}</span>}
+          {activeAidCount > 0 && <span className="nav-count tabular">{activeAidCount}</span>}
         </button>
 
         <button type="submit" className="btn-primary" disabled={submitting}>
-          {submitting && <Loader2 size={14} className="spin" aria-hidden="true" />}
+          {submitting && <Loader2 size={13} className="spin" aria-hidden="true" />}
           <span>{submitting ? t.updatingBtn : t.simulateBtn}</span>
         </button>
       </form>
 
       <div className="income-row">
-        <span className="income-label">{t.incomeLabel}</span>
+        <span className="mono-label">{t.incomeLabel}</span>
         {!showExactIncome ? (
-          <div className="income-tiers" role="group" aria-label={t.incomeLabel}>
+          <div className="income-seg-group" role="group" aria-label={t.incomeLabel}>
             {INCOME_TIERS.map((tier) => {
               const isSelected = Math.abs(input.familyIncome - tier.amount) < 500;
               return (
                 <button
                   key={tier.id}
                   type="button"
-                  className={`tier-pill tabular${isSelected ? ' active' : ''}`}
+                  className={`seg-tier-btn tabular${isSelected ? ' active' : ''}`}
                   aria-pressed={isSelected}
                   onClick={() => {
                     const nextInput = { ...input, familyIncome: tier.amount };
@@ -232,7 +234,7 @@ export function SchoolBar({
             })}
             <button
               type="button"
-              className="tier-pill subtle"
+              className="seg-tier-btn subtle"
               onClick={() => setShowExactIncome(true)}
             >
               {t.incomeExactBtn}
@@ -257,7 +259,7 @@ export function SchoolBar({
             />
             <button
               type="button"
-              className="tier-pill subtle"
+              className="seg-tier-btn subtle"
               onClick={() => setShowExactIncome(false)}
             >
               {t.incomeTiersBtn}
@@ -267,12 +269,12 @@ export function SchoolBar({
         {input.homeState !== input.collegeState && (
           <button
             type="button"
-            className="home-state-chip"
+            className="home-state-chip mono"
             onClick={() => dialogRef.current?.showModal()}
           >
             {lang === 'en'
-              ? `Home: ${input.homeState} (Out-of-state)`
-              : `户籍: ${input.homeState}（外州）`}
+              ? `HOME: ${input.homeState} · OUT-OF-STATE`
+              : `户籍: ${input.homeState} · 外州`}
           </button>
         )}
       </div>
@@ -311,12 +313,11 @@ export function SchoolBar({
           </div>
           <button
             type="button"
-            className="pill-btn"
-            style={{ minBlockSize: 32, padding: '0 8px' }}
+            className="btn-ghost-icon"
             aria-label={t.cancelBtn}
             onClick={() => void closeTopLayerDialog(dialogRef.current)}
           >
-            <X size={15} aria-hidden="true" />
+            <X size={16} strokeWidth={1.6} aria-hidden="true" />
           </button>
         </div>
 
@@ -418,10 +419,7 @@ export function SchoolBar({
           </div>
         </div>
 
-        <div className="aid-note">
-          <ShieldCheck size={15} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-          <span>{t.aidPreservedNote}</span>
-        </div>
+        <div className="aid-note">{t.aidPreservedNote}</div>
 
         <div className="dialog-actions">
           <button

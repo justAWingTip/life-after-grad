@@ -39,7 +39,7 @@ export function CashFlowChart({ lang, sim, useGracePeriod }: CashFlowChartProps)
   const zeroY = yFor(0);
   const areaPath = `${linePath} L ${xFor(12).toFixed(1)} ${zeroY.toFixed(1)} L ${xFor(0).toFixed(1)} ${zeroY.toFixed(1)} Z`;
   const endsNegative = sim.endingBalance12Mo < 0;
-  const strokeColor = endsNegative ? '#b93232' : '#1c7c59';
+  const strokeColor = endsNegative ? '#a62828' : '#166549';
   const cliffX = xFor(6.5);
   const colWidth = (width - padL - padR) / 12;
 
@@ -128,7 +128,7 @@ export function CashFlowChart({ lang, sim, useGracePeriod }: CashFlowChartProps)
               x2={cliffX}
               y1={padT - 6}
               y2={height - padB}
-              stroke="#d96b43"
+              stroke="#c84b28"
               strokeWidth="1.6"
               strokeDasharray="5 4"
             />
@@ -138,7 +138,7 @@ export function CashFlowChart({ lang, sim, useGracePeriod }: CashFlowChartProps)
               textAnchor="middle"
               fontSize="11"
               fontWeight="700"
-              fill="#b64f2a"
+              fill="#a2381c"
             >
               {lang === 'en' ? 'Month 7: Grace ends' : '第 7 月：宽限期结束'}
             </text>
@@ -214,7 +214,7 @@ export function CashFlowChart({ lang, sim, useGracePeriod }: CashFlowChartProps)
                 cx={cx}
                 cy={cy}
                 r={isHovered ? 6 : hasShock ? 5.2 : 3.2}
-                fill={hasShock ? '#d96b43' : strokeColor}
+                fill={hasShock ? '#c84b28' : strokeColor}
                 stroke="#ffffff"
                 strokeWidth="1.6"
               >
