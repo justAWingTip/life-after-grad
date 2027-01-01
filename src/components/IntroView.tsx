@@ -149,7 +149,9 @@ export function IntroView({
                 {previewPlan?.context.college_name ?? 'New York University'}
               </strong>
               <span>
-                {previewPlan?.person.major ?? 'Economics'} · {previewPlan?.context.state ?? 'NY'}
+                {previewPlan
+                  ? [previewPlan.person.major, previewPlan.defaults?.college?.state].filter(Boolean).join(' · ')
+                  : 'Economics · NY'}
               </span>
             </div>
 

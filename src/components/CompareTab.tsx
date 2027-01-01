@@ -52,59 +52,48 @@ function getTradeoffLine(
   bSim: BudgetSimulation,
   lang: Lang
 ): string {
-  const weeklyDiff = bSim.weeklyFreeCash - aSim.weeklyFreeCash;
-  const minDiff = aSim.workForLoanMinutes - bSim.workForLoanMinutes;
-  const yrDiff = aSim.freedomDay.debtFreeAge - bSim.freedomDay.debtFreeAge;
-  const aWins = weeklyDiff < -5;
-  const tied = Math.abs(weeklyDiff) <= 5 && Math.abs(minDiff) <= 5;
-
-  if (lang === 'zh') {
-    if (tied) {
-      return `${aName} 与 ${bName} 在 22 岁的生活体感非常接近，可以更放心按校园氛围和专业资源挑。`;
-    }
-    if (aWins) {
-      const minPart =
-        Math.abs(minDiff) > 0
-          ? `，每天少替学贷白干 ${Math.abs(minDiff)} 分钟`
-          : '';
-      return `目前还是 ${aName} 更宽裕：每周比 ${bName} 多出约 ${formatMoney(
-        Math.abs(weeklyDiff)
-      )}${minPart}。`;
-    }
-    const parts: string[] = [];
-    if (Math.abs(weeklyDiff) > 5) parts.push(`每周多出 ${formatMoney(Math.abs(weeklyDiff))}`);
-    if (minDiff > 5) parts.push(`每天早 ${minDiff} 分钟给自己赚钱`);
-    if (yrDiff > 0) parts.push(`早 ${yrDiff} 年还清学贷`);
-    const leaseFlip =
-      !aSim.landlordCheck.exempt &&
-      !aSim.landlordCheck.passed &&
-      (bSim.landlordCheck.exempt || bSim.landlordCheck.passed);
-    if (leaseFlip) parts.push('而且 22 岁能自己签租约');
-    return `比起 ${aName}，换去 ${bName} 能让你${parts.join('、')}。5 月 1 日前问问自己：一件名校卫衣值不值这笔差价？`;
-  }
-
-  if (tied) {
-    return `${aName} and ${bName} feel almost identical at 22 — pick the campus where you'll actually thrive.`;
-  }
-  if (aWins) {
-    const minPart =
-      Math.abs(minDiff) > 0
-        ? ` and ${Math.abs(minDiff)} fewer loan minutes per morning`
-        : '';
-    return `${aName} actually leaves you freer right now: +${formatMoney(
-      Math.abs(weeklyDiff)
-    )}/wk more breathing room than ${bName}${minPart}.`;
-  }
+  const weeklyDiff = aSim.weeklyFreeCash - bSim.weeklyFreeCash;
+  const minutesEarlier = bSim.workForLoanMinutes - aSim.workForLoanMinutes;
+  const yearsEarlier = bSim.freedomDay.debtFreeAge - aSim.freedomDay.debtFreeAge;
   const parts: string[] = [];
-  if (Math.abs(weeklyDiff) > 5) parts.push(`${formatMoney(Math.abs(weeklyDiff))}/wk more free cash`);
-  if (minDiff > 5) parts.push(`${minDiff} min earlier earning for yourself`);
-  if (yrDiff > 0) parts.push(`debt-free ${yrDiff} yr${yrDiff > 1 ? 's' : ''} sooner`);
-  const leaseFlip =
-    !aSim.landlordCheck.exempt &&
-    !aSim.landlordCheck.passed &&
-    (bSim.landlordCheck.exempt || bSim.landlordCheck.passed);
-  if (leaseFlip) parts.push('able to sign your own lease');
-  return `Choosing ${bName} over ${aName} gives you ${parts.join(', ')}. Before May 1, ask yourself: is the hoodie worth that trade?`;
+
+  if (Math.abs(weeklyDiff) > 5) {
+    const [school, otherSchool] = weeklyDiff > 0 ? [aName, bName] : [bName, aName];
+    const amount = formatMoney(Math.abs(weeklyDiff));
+    parts.push(lang === 'en'
+      ? `${school} leaves you with ${amount} more per week than ${otherSchool}.`
+      : `选 ${school}，每周比选 ${otherSchool} 多剩 ${amount}。`);
+  }
+
+  if (Math.abs(minutesEarlier) > 5) {
+    const school = minutesEarlier > 0 ? aName : bName;
+    const minutes = Math.abs(minutesEarlier);
+    parts.push(lang === 'en'
+      ? `With ${school}, you start earning for yourself ${minutes} minutes earlier each workday.`
+      : `选 ${school}，每个工作日能早 ${minutes} 分钟为自己赚钱。`);
+  }
+
+  if (yearsEarlier !== 0) {
+    const school = yearsEarlier > 0 ? aName : bName;
+    const years = Math.abs(yearsEarlier);
+    parts.push(lang === 'en'
+      ? `With ${school}, you pay off student loans ${years} ${years === 1 ? 'year' : 'years'} sooner.`
+      : `选 ${school}，能早 ${years} 年还清学贷。`);
+  }
+
+  const aLease = aSim.landlordCheck;
+  const bLease = bSim.landlordCheck;
+  if (!aLease.exempt && !bLease.exempt && aLease.passed !== bLease.passed) {
+    const school = aLease.passed ? aName : bName;
+    parts.push(lang === 'en'
+      ? `With ${school}, you meet the modeled income requirement to rent on your own.`
+      : `选 ${school}，你的收入能达到模拟中的独立租房门槛。`);
+  }
+
+  if (parts.length > 0) return parts.join(lang === 'en' ? ' ' : '');
+  return lang === 'en'
+    ? `${aName} and ${bName} look similar on these measures at age 22.`
+    : `${aName} 与 ${bName} 在这些 22 岁生活指标上差距很小。`;
 }
 
 export function CompareTab({
@@ -193,7 +182,7 @@ export function CompareTab({
           <span className="mono-label">{t.compareOptA}</span>
           <h2 className="vs-school-title">{primaryPlan.context.college_name}</h2>
           <p className="vs-school-sub tabular">
-            {primaryPlan.person.major} · {primaryPlan.context.state} ·{' '}
+            {[primaryPlan.person.major, primaryPlan.defaults?.college?.state].filter(Boolean).join(' · ')} ·{' '}
             {formatMoney(primarySim.grossAnnual)}/yr{' '}
             {lang === 'en' ? 'est. start' : '预估起薪'}
           </p>
@@ -360,7 +349,7 @@ export function CompareTab({
           ) : comparePlan && compareSim ? (
             <>
               <p className="vs-school-sub tabular" style={{ marginTop: 2 }}>
-                {comparePlan.context.college_name} · {comparePlan.context.state} ·{' '}
+                {[comparePlan.context.college_name, comparePlan.defaults?.college?.state].filter(Boolean).join(' · ')} ·{' '}
                 {formatMoney(compareSim.grossAnnual)}/yr{' '}
                 {lang === 'en' ? 'est. start' : '预估起薪'}
               </p>
