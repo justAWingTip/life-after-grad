@@ -195,6 +195,8 @@ export function SetupPanel({
             onChange={(e) => onFieldChange('familyIncome', Number(e.target.value))}
           />
           <input
+            id="family-income-number"
+            name="familyIncome"
             type="number"
             aria-label={t.familyIncomeLabel}
             className="input tabular"
