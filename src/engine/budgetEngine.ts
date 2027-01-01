@@ -109,6 +109,8 @@ export interface LifeMilestones {
   safetyNetMonths: number | null;
 }
 
+export type WalkAwayStatus = 'free' | 'tight' | 'trapped';
+
 export interface FreedomDayMetrics {
   debtFreeAge: number;
   debtFreeYear: number;
@@ -116,7 +118,9 @@ export interface FreedomDayMetrics {
   instantMonthlyRaise: number;
   instantAnnualRaise: number;
   monthsToPaidOffCar: number | null;
+  monthsToReliableCar: number | null;
   yearsToDownPayment: number | null;
+  monthsOfRentCovered: number | null;
   tripsPerYear: number;
 }
 
@@ -172,6 +176,7 @@ export interface BudgetSimulation {
   landlordCheck: LandlordCheck;
   milestones: LifeMilestones;
   freedomDay: FreedomDayMetrics;
+  walkAwayStatus: WalkAwayStatus;
 
   timeline: TimelinePoint[];
   endingBalance12Mo: number;
@@ -478,6 +483,13 @@ export function simulateFirstYearBudget(
   else if (surplusMonthly < 1300) comfortTier = 'comfortable';
   else comfortTier = 'thriving';
 
+  const walkAwayStatus: WalkAwayStatus =
+    surplusMonthly <= 0 || milestones.safetyNetMonths === null || milestones.safetyNetMonths > 18
+      ? 'trapped'
+      : milestones.safetyNetMonths > 8
+        ? 'tight'
+        : 'free';
+
   const isDebtFreeAtGrad = selectedRepayment.totalBorrowed < 1;
   const freedomDay: FreedomDayMetrics = {
     debtFreeAge: isDebtFreeAtGrad ? 22 : 22 + Math.ceil(selectedRepayment.payoffMonths / 12),
@@ -489,13 +501,21 @@ export function simulateFirstYearBudget(
       selectedRepayment.monthlyPayment > 0
         ? Math.ceil(18000 / selectedRepayment.monthlyPayment)
         : null,
+    monthsToReliableCar:
+      selectedRepayment.monthlyPayment > 0
+        ? Math.ceil(12000 / selectedRepayment.monthlyPayment)
+        : null,
     yearsToDownPayment:
       selectedRepayment.monthlyPayment > 0
         ? Number((40000 / (selectedRepayment.monthlyPayment * 12)).toFixed(1))
         : null,
+    monthsOfRentCovered:
+      selectedRepayment.monthlyPayment > 0 && housingMonthly > 0
+        ? Number(((selectedRepayment.monthlyPayment * 12) / housingMonthly).toFixed(1))
+        : null,
     tripsPerYear:
       selectedRepayment.monthlyPayment > 0
-        ? Math.max(1, Math.floor((selectedRepayment.monthlyPayment * 12) / 1500))
+        ? Math.max(1, Math.floor((selectedRepayment.monthlyPayment * 12) / FLIGHT_HOME_COST))
         : 0,
   };
 
@@ -537,6 +557,7 @@ export function simulateFirstYearBudget(
     landlordCheck,
     milestones,
     freedomDay,
+    walkAwayStatus,
     timeline,
     endingBalance12Mo,
     lowestBalance12Mo,
@@ -582,4 +603,80 @@ export function computeReclaimedDelta(
     totalSaved: Math.max(0, totalSaved),
     weeklyCashGained,
   };
+}
+
+export function buildParentTalkMessage(
+  plan: PlanResponse,
+  sim: BudgetSimulation,
+  comparePlan: PlanResponse | null,
+  compareSim: BudgetSimulation | null,
+  lang: 'en' | 'zh'
+): string {
+  const school = plan.context.college_name;
+  const major = plan.person.major;
+  const borrowed = formatMoney(sim.selectedRepayment.totalBorrowed);
+  const monthlyLoan = formatMoney(sim.selectedRepayment.monthlyPayment);
+  const weekly = formatMoney(sim.weeklyFreeCash, true);
+  const clock = sim.ownPaycheckTime;
+
+  const hasComparison =
+    comparePlan &&
+    compareSim &&
+    comparePlan.context.college_id !== plan.context.college_id;
+
+  if (lang === 'zh') {
+    const landlordLine = sim.landlordCheck.exempt
+      ? '毕业后如果住家里暂时不用签租约。'
+      : sim.landlordCheck.passed
+        ? '按房东规则，毕业第一年我应该能自己签租约。'
+        : '按房东收入审核规则，毕业第一年我可能还得请你们做担保人才能租到房。';
+
+    const compareBlock = hasComparison
+      ? `\n我也把 ${comparePlan.context.college_name} 放进来对比了一下：总借贷大约是 ${formatMoney(
+          compareSim.selectedRepayment.totalBorrowed
+        )}，每月学贷约 ${formatMoney(
+          compareSim.selectedRepayment.monthlyPayment
+        )}，每周自由钱大概是 ${formatMoney(compareSim.weeklyFreeCash, true)}，比当前方案${
+          compareSim.weeklyFreeCash >= sim.weeklyFreeCash ? '更松一些' : '紧一些'
+        }。\n`
+      : '\n';
+
+    return `爸妈，我最近在认真看 5 月 1 日之前要做的选校决定，不想只是看名气就签学贷，所以拿真实数据模拟了一下毕业后 22 岁的生活。
+
+如果我去 ${school} 读 ${major}：
+- 4 年下来预估要背约 ${borrowed} 学贷，毕业第 7 个月起每月大概要还 ${monthlyLoan}
+- 每天早上 9 点上班，要一直干到 ${clock} 才开始赚自己的钱
+- 扣完房租、生活费和学贷，每周大概剩下 ${weekly}
+- ${landlordLine}${compareBlock}
+我不是想让你们突然掏很多钱，只是想一起把账看清楚再决定。方便的时候能聊聊这 3 个问题吗？
+1. 家里每年能实际帮多少、不影响到你们自己的退休安排？
+2. 这笔学贷里有多少是联邦贷款、有多少需要父母签字或共同贷款？
+3. 如果我们一起看看更省钱的选项（比如州立公立或住家走读），你们觉得值不值得？`;
+  }
+
+  const landlordLineEn = sim.landlordCheck.exempt
+    ? 'If I stay home after grad, I skip the lease check for now.'
+    : sim.landlordCheck.passed
+      ? 'On paper, I should clear the landlord income rule on my own.'
+      : "Under typical landlord rules, I'd probably still need a parent guarantor to sign a lease.";
+
+  const compareBlockEn = hasComparison
+    ? `\nI also compared ${comparePlan.context.college_name}: ~${formatMoney(
+        compareSim.selectedRepayment.totalBorrowed
+      )} borrowed, ${formatMoney(
+        compareSim.selectedRepayment.monthlyPayment
+      )}/mo loan, and ${formatMoney(compareSim.weeklyFreeCash, true)}/wk left over.\n`
+    : '\n';
+
+  return `Hey Mom & Dad — I'm trying to be smart before May 1 instead of just signing whatever financial aid letter shows up. I ran my real numbers to see what life at 22 actually feels like.
+
+For ${school} (${major}):
+- Estimated borrowing over 4 years: ${borrowed} (~${monthlyLoan}/mo once grace period ends)
+- Every workday from 9:00 AM, I'd work until ${clock} just to pay loans before earning for myself
+- After rent, food, and loans, I'd have about ${weekly}/wk left
+- ${landlordLineEn}${compareBlockEn}
+I'm not asking you to magically pay more — I just want us to look at the same numbers before I commit. Could we talk through 3 quick things this week?
+1. What can the family realistically help with without hurting your retirement?
+2. How much of this gap would be federal loans vs. loans that need a parent cosigner?
+3. If we compare a lower-debt option (like in-state public or commuting), do you think the trade-off is worth it?`;
 }

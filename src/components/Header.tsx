@@ -1,4 +1,4 @@
-import { Compass, Globe, Layers } from 'lucide-react';
+import { BookOpenText, Compass, Globe, Scale } from 'lucide-react';
 import { Lang, UI_TEXT } from '../i18n/translations';
 
 interface HeaderProps {
@@ -6,31 +6,42 @@ interface HeaderProps {
   onToggleLang: () => void;
   pinnedCount: number;
   onOpenCompare: () => void;
+  onBackToIntro: () => void;
 }
 
-export function Header({ lang, onToggleLang, pinnedCount, onOpenCompare }: HeaderProps) {
+export function Header({
+  lang,
+  onToggleLang,
+  pinnedCount,
+  onOpenCompare,
+  onBackToIntro,
+}: HeaderProps) {
   const t = UI_TEXT[lang];
   return (
     <header className="site-header">
       <a href="#main-heading" className="skip-link visually-hidden">
         {t.skipToMain}
       </a>
-      <div className="brand-group">
-        <div className="brand-mark" aria-hidden="true">
+      <button type="button" className="brand-home-btn" onClick={onBackToIntro}>
+        <span className="brand-mark" aria-hidden="true">
           <Compass size={20} />
-        </div>
-        <div>
+        </span>
+        <span className="brand-text-col">
           <h1 id="main-heading" tabIndex={-1} className="brand-title">
             LifeAfterGrad
           </h1>
-          <p className="brand-subtitle">{t.brandSubtitle}</p>
-        </div>
-      </div>
+          <span className="brand-subtitle">{t.brandSubtitle}</span>
+        </span>
+      </button>
 
       <nav aria-label={lang === 'en' ? 'Utilities' : '快捷操作'} className="header-actions">
+        <button type="button" className="pill-btn" onClick={onBackToIntro}>
+          <BookOpenText size={14} aria-hidden="true" />
+          <span>{t.backToStoryBtn}</span>
+        </button>
         <button type="button" className="pill-btn" onClick={onOpenCompare}>
-          <Layers size={14} aria-hidden="true" />
-          <span>{lang === 'en' ? 'Compare' : '对比'}</span>
+          <Scale size={14} aria-hidden="true" />
+          <span>{t.headerCompareBtn}</span>
           {pinnedCount > 0 && <span className="badge-count tabular">{pinnedCount}</span>}
         </button>
         <button

@@ -180,3 +180,34 @@ export async function generateLoanPlan(input: StudentInput): Promise<{
     usedTwoStepScholarshipFlow: true,
   };
 }
+
+/**
+ * Picks a realistic comparison college straight from live GradBuddy API results.
+ * Avoids hardcoded unit IDs so Dream vs. Reality always works for any state.
+ */
+export function pickSmartCompareCollege(
+  colleges: CollegeSummary[],
+  excludeUnitId: string,
+  wantSector: 'public' | 'private'
+): CollegeSummary | null {
+  const candidates = colleges.filter(
+    (c) => c.unit_id !== excludeUnitId && c.degrees.includes('bachelors')
+  );
+  if (candidates.length === 0) return null;
+
+  const sectorMatches = candidates.filter((c) => c.sector === wantSector);
+  const pool = sectorMatches.length > 0 ? sectorMatches : candidates;
+
+  if (wantSector === 'public') {
+    const flagshipRe =
+      /university at buffalo|binghamton|stony brook|university of .*|state university/i;
+    const weighted = pool.find((c) => flagshipRe.test(c.name));
+    if (weighted) return weighted;
+  } else {
+    const notablePrivateRe = /university|college/i;
+    const weighted = pool.find((c) => notablePrivateRe.test(c.name));
+    if (weighted) return weighted;
+  }
+
+  return pool[0];
+}

@@ -1,9 +1,9 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Loader2, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { US_STATES } from '../data/cities';
 import { PRESET_SCENARIOS, PresetScenario } from '../data/presets';
 import { formatMoney } from '../engine/budgetEngine';
-import { Lang, UI_TEXT } from '../i18n/translations';
+import { INCOME_TIERS, Lang, UI_TEXT } from '../i18n/translations';
 import {
   CollegeSummary,
   DegreeType,
@@ -26,7 +26,7 @@ interface SchoolBarProps {
   onCollegeChange: (collegeId: string) => void;
   onDegreeChange: (degree: DegreeType) => void;
   onFieldChange: <K extends keyof StudentInput>(key: K, value: StudentInput[K]) => void;
-  onSubmit: () => void;
+  onSubmit: (overrideInput?: StudentInput) => void;
 }
 
 const DEGREE_LABELS: Record<DegreeType, { en: string; zh: string }> = {
@@ -91,13 +91,17 @@ export function SchoolBar({
 }: SchoolBarProps) {
   const t = UI_TEXT[lang];
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const [showExactIncome, setShowExactIncome] = useState(false);
 
   const selectedCollege = colleges.find((c) => c.unit_id === input.collegeId);
   const availableDegrees: DegreeType[] = selectedCollege?.degrees ?? ['bachelors'];
   const activeAidCount =
     (input.parentContribution > 0 ? 1 : 0) +
     (input.workContribution > 0 ? 1 : 0) +
-    (input.externalScholarship > 0 ? 1 : 0);
+    (input.externalScholarship > 0 ? 1 : 0) +
+    (input.housing === 'off_campus_with_family' ? 1 : 0);
+
+  const activePreset = PRESET_SCENARIOS.find((p) => p.id === activePresetId) ?? null;
 
   return (
     <section className="school-bar-wrap" aria-label={t.presetsLabel}>
@@ -118,6 +122,12 @@ export function SchoolBar({
           );
         })}
       </div>
+
+      {activePreset && (
+        <p className="preset-story">
+          {lang === 'en' ? activePreset.storyLine : activePreset.storyLineZh}
+        </p>
+      )}
 
       <form
         className="school-form"
@@ -182,20 +192,6 @@ export function SchoolBar({
           </select>
         </div>
 
-        <div className="mini-field">
-          <label htmlFor="bar-income">{t.incomeLabel}</label>
-          <input
-            id="bar-income"
-            name="familyIncome"
-            type="number"
-            className="input tabular"
-            min={0}
-            step={5000}
-            value={input.familyIncome}
-            onChange={(e) => onFieldChange('familyIncome', Math.max(0, Number(e.target.value) || 0))}
-          />
-        </div>
-
         <button
           type="button"
           className="btn-secondary"
@@ -212,12 +208,77 @@ export function SchoolBar({
         </button>
       </form>
 
+      <div className="income-row">
+        <span className="income-label">{t.incomeLabel}</span>
+        {!showExactIncome ? (
+          <div className="income-tiers" role="group" aria-label={t.incomeLabel}>
+            {INCOME_TIERS.map((tier) => {
+              const isSelected = Math.abs(input.familyIncome - tier.amount) < 500;
+              return (
+                <button
+                  key={tier.id}
+                  type="button"
+                  className={`tier-pill tabular${isSelected ? ' active' : ''}`}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    const nextInput = { ...input, familyIncome: tier.amount };
+                    onFieldChange('familyIncome', tier.amount);
+                    onSubmit(nextInput);
+                  }}
+                >
+                  {lang === 'en' ? tier.en : tier.zh}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className="tier-pill subtle"
+              onClick={() => setShowExactIncome(true)}
+            >
+              {t.incomeExactBtn}
+            </button>
+          </div>
+        ) : (
+          <div className="income-exact-wrap">
+            <label htmlFor="bar-income" className="visually-hidden">
+              {t.incomeLabel}
+            </label>
+            <input
+              id="bar-income"
+              name="familyIncome"
+              type="number"
+              className="input tabular income-exact-input"
+              min={0}
+              step={5000}
+              value={input.familyIncome}
+              onChange={(e) =>
+                onFieldChange('familyIncome', Math.max(0, Number(e.target.value) || 0))
+              }
+            />
+            <button
+              type="button"
+              className="tier-pill subtle"
+              onClick={() => setShowExactIncome(false)}
+            >
+              {t.incomeTiersBtn}
+            </button>
+          </div>
+        )}
+        {input.homeState !== input.collegeState && (
+          <button
+            type="button"
+            className="home-state-chip"
+            onClick={() => dialogRef.current?.showModal()}
+          >
+            {lang === 'en'
+              ? `Home: ${input.homeState} (Out-of-state)`
+              : `户籍: ${input.homeState}（外州）`}
+          </button>
+        )}
+      </div>
+
       {(submitting || loadingColleges || loadingMajors) && (
-        <div
-          role="progressbar"
-          aria-label={t.updatingBtn}
-          className="bar-loader"
-        />
+        <div role="progressbar" aria-label={t.updatingBtn} className="bar-loader" />
       )}
 
       <dialog
@@ -234,7 +295,14 @@ export function SchoolBar({
           }
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            gap: 10,
+          }}
+        >
           <div>
             <h2 id="aid-dialog-title" className="section-heading">
               {t.dialogTitle}

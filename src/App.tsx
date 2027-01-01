@@ -1,23 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  CalendarClock,
   Loader2,
   RefreshCw,
   Scale,
-  Wallet,
+  ShieldAlert,
+  UserRound,
 } from 'lucide-react';
 import {
   fetchCollegesByState,
   fetchMajorsForCollege,
   generateLoanPlan,
   GradBuddyApiError,
+  pickSmartCompareCollege,
 } from './api/gradbuddy';
-import { CollegeMathTab, PinnedScenario } from './components/CollegeMathTab';
+import { CompareTab, PinnedScenario } from './components/CompareTab';
 import { Header } from './components/Header';
-import { MonthSevenTab } from './components/MonthSevenTab';
+import { IntroView } from './components/IntroView';
 import { PaydayRealityTab } from './components/PaydayRealityTab';
 import { SchoolBar } from './components/SchoolBar';
+import { TrapsAndParentTab } from './components/TrapsAndParentTab';
 import { CITIES } from './data/cities';
 import { PRESET_SCENARIOS, PresetScenario } from './data/presets';
 import { LifestyleState, simulateFirstYearBudget } from './engine/budgetEngine';
@@ -31,14 +33,25 @@ import {
   StudentInput,
 } from './types/gradbuddy';
 
-type ActiveTab = 'payday' | 'cliff' | 'math';
+type ActiveTab = 'life' | 'compare' | 'traps';
 
 const INITIAL_PRESET = PRESET_SCENARIOS[0];
-const TAB_ORDER: ActiveTab[] = ['payday', 'cliff', 'math'];
+const TAB_ORDER: ActiveTab[] = ['life', 'compare', 'traps'];
+
+function buildBaselineInput(s: StudentInput): StudentInput {
+  return {
+    ...s,
+    housing: 'on_campus',
+    parentContribution: 0,
+    workContribution: 0,
+    externalScholarship: 0,
+  };
+}
 
 export default function App() {
   const [lang, setLang] = useState<Lang>('en');
-  const [activeTab, setActiveTab] = useState<ActiveTab>('payday');
+  const [view, setView] = useState<'intro' | 'simulator'>('intro');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('life');
   const [activePresetId, setActivePresetId] = useState<string | null>(INITIAL_PRESET.id);
   const [input, setInput] = useState<StudentInput>(INITIAL_PRESET.input);
 
@@ -53,6 +66,19 @@ export default function App() {
   const [usedTwoStepFlow, setUsedTwoStepFlow] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Side-by-side comparison state (Tab 2)
+  const [compareInput, setCompareInput] = useState<StudentInput>({
+    ...INITIAL_PRESET.input,
+    collegeId: '',
+    collegeName: '',
+  });
+  const [compareColleges, setCompareColleges] = useState<CollegeSummary[]>([]);
+  const [compareMajors, setCompareMajors] = useState<MajorSummary[]>([]);
+  const [comparePlan, setComparePlan] = useState<PlanResponse | null>(null);
+  const [loadingCompare, setLoadingCompare] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
+  const [compareManualLock, setCompareManualLock] = useState(false);
 
   const [cityId, setCityId] = useState(INITIAL_PRESET.cityId);
   const [repaymentMode, setRepaymentMode] = useState<RepaymentMode>('recommended');
@@ -69,12 +95,14 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const requestSeq = useRef(0);
+  const compareSeq = useRef(0);
+  const homeStateCustomizedRef = useRef(false);
   const baselineCacheRef = useRef<Map<string, PlanResponse>>(new Map());
   const toastTimer = useRef<number | null>(null);
   const t = UI_TEXT[lang];
 
   const getBaselineKey = (s: StudentInput) =>
-    [s.collegeId, s.degreeType, s.major, s.homeState, s.housing, s.familyIncome].join('|');
+    [s.collegeId, s.degreeType, s.major, s.homeState, s.familyIncome].join('|');
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -113,13 +141,100 @@ export default function App() {
     []
   );
 
+  const runComparePlan = useCallback(async (nextCompareInput: StudentInput) => {
+    const seq = ++compareSeq.current;
+    setLoadingCompare(true);
+    setCompareError(null);
+    try {
+      const res = await generateLoanPlan(nextCompareInput);
+      if (seq !== compareSeq.current) return;
+      setComparePlan(res.plan);
+    } catch (err) {
+      if (seq !== compareSeq.current) return;
+      setCompareError(
+        err instanceof Error ? err.message : 'Unable to load comparison school.'
+      );
+    } finally {
+      if (seq === compareSeq.current) setLoadingCompare(false);
+    }
+  }, []);
+
+  const loadAutoCompare = useCallback(
+    async (
+      primary: StudentInput,
+      wantSector: 'public' | 'private',
+      preloadedColleges?: CollegeSummary[]
+    ) => {
+      const seq = ++compareSeq.current;
+      setLoadingCompare(true);
+      setCompareError(null);
+      try {
+        const targetState = wantSector === 'public' ? primary.homeState : primary.collegeState;
+        const canReusePreloaded =
+          preloadedColleges &&
+          preloadedColleges.length > 0 &&
+          targetState === primary.collegeState;
+        const list = canReusePreloaded
+          ? preloadedColleges
+          : await fetchCollegesByState(targetState);
+        if (seq !== compareSeq.current) return;
+        setCompareColleges(list);
+
+        const picked = pickSmartCompareCollege(list, primary.collegeId, wantSector);
+        if (!picked) {
+          setLoadingCompare(false);
+          return;
+        }
+        const deg = picked.degrees.includes('bachelors') ? 'bachelors' : picked.degrees[0];
+        const majorRes = await fetchMajorsForCollege(picked.unit_id, deg);
+        if (seq !== compareSeq.current) return;
+        setCompareMajors(majorRes.majors);
+
+        const matchingMajor =
+          majorRes.majors.find(
+            (m) => m.name.toLowerCase() === primary.major.toLowerCase()
+          ) ??
+          majorRes.majors.find((m) => m.at_school) ??
+          majorRes.majors[0];
+
+        const nextInput: StudentInput = {
+          collegeState: targetState,
+          collegeId: picked.unit_id,
+          collegeName: picked.name,
+          degreeType: deg,
+          major: matchingMajor?.name ?? primary.major,
+          homeState: primary.homeState,
+          housing: 'on_campus',
+          familyIncome: primary.familyIncome,
+          parentContribution: 0,
+          workContribution: 0,
+          externalScholarship: 0,
+        };
+        setCompareInput(nextInput);
+
+        const planRes = await generateLoanPlan(nextInput);
+        if (seq !== compareSeq.current) return;
+        setComparePlan(planRes.plan);
+      } catch (err) {
+        if (seq !== compareSeq.current) return;
+        setCompareError(
+          err instanceof Error ? err.message : 'Unable to load comparison school.'
+        );
+      } finally {
+        if (seq === compareSeq.current) setLoadingCompare(false);
+      }
+    },
+    []
+  );
+
   const runSimulation = useCallback(async (studentInput: StudentInput) => {
     const seq = ++requestSeq.current;
     const baseKey = getBaselineKey(studentInput);
-    const hasExtraFunding =
-      studentInput.parentContribution > 0 ||
-      studentInput.workContribution > 0 ||
-      studentInput.externalScholarship > 0;
+    const isBaseline =
+      studentInput.housing === 'on_campus' &&
+      studentInput.parentContribution === 0 &&
+      studentInput.workContribution === 0 &&
+      studentInput.externalScholarship === 0;
     setSubmitting(true);
     setErrorMsg(null);
     try {
@@ -129,7 +244,7 @@ export default function App() {
       setPreservedAidAmount(res.preservedAidAmount);
       setUsedTwoStepFlow(res.usedTwoStepScholarshipFlow);
 
-      if (!hasExtraFunding) {
+      if (isBaseline) {
         baselineCacheRef.current.set(baseKey, res.plan);
         setBaselinePlan(res.plan);
       } else {
@@ -137,12 +252,7 @@ export default function App() {
         if (cached) {
           setBaselinePlan(cached);
         } else {
-          void generateLoanPlan({
-            ...studentInput,
-            parentContribution: 0,
-            workContribution: 0,
-            externalScholarship: 0,
-          })
+          void generateLoanPlan(buildBaselineInput(studentInput))
             .then((baseRes) => {
               baselineCacheRef.current.set(baseKey, baseRes.plan);
               if (seq === requestSeq.current) {
@@ -174,21 +284,28 @@ export default function App() {
   useEffect(() => {
     void (async () => {
       try {
-        await Promise.all([
+        const [collegeList] = await Promise.all([
           loadColleges(INITIAL_PRESET.input.collegeState),
           loadMajors(INITIAL_PRESET.input.collegeId, INITIAL_PRESET.input.degreeType),
           runSimulation(INITIAL_PRESET.input),
         ]);
+        void loadAutoCompare(
+          INITIAL_PRESET.input,
+          INITIAL_PRESET.compareHint === 'in-state-public' ? 'public' : 'private',
+          collegeList
+        );
       } catch {
         // Error surfaced in runSimulation
       }
     })();
-  }, [loadColleges, loadMajors, runSimulation]);
+  }, [loadColleges, loadMajors, runSimulation, loadAutoCompare]);
 
   const handleSelectPreset = async (preset: PresetScenario) => {
+    homeStateCustomizedRef.current = false;
     setActivePresetId(preset.id);
     setInput(preset.input);
     setCityId(preset.cityId);
+    setCompareManualLock(false);
     setLifestyle({
       housing: preset.housingChoice,
       food: preset.foodChoice,
@@ -197,14 +314,25 @@ export default function App() {
       contribute401k: preset.contribute401k,
     });
     setRepaymentMode('recommended');
-    void loadColleges(preset.input.collegeState).catch(() => {});
+    const collegePromise = loadColleges(preset.input.collegeState).catch(() => []);
     void loadMajors(preset.input.collegeId, preset.input.degreeType).catch(() => {});
     await runSimulation(preset.input);
+    const list = await collegePromise;
+    void loadAutoCompare(
+      preset.input,
+      preset.compareHint === 'in-state-public' ? 'public' : 'private',
+      list
+    );
   };
 
   const handleStateChange = async (stateCode: string) => {
     setActivePresetId(null);
-    setInput((prev) => ({ ...prev, collegeState: stateCode, homeState: stateCode }));
+    const keepCustomHome = homeStateCustomizedRef.current;
+    setInput((prev) => ({
+      ...prev,
+      collegeState: stateCode,
+      homeState: !keepCustomHome && prev.homeState === prev.collegeState ? stateCode : prev.homeState,
+    }));
     try {
       const list = await loadColleges(stateCode);
       const first = list[0];
@@ -215,7 +343,7 @@ export default function App() {
       setInput((prev) => ({
         ...prev,
         collegeState: stateCode,
-        homeState: stateCode,
+        homeState: !keepCustomHome && prev.homeState === prev.collegeState ? stateCode : prev.homeState,
         collegeId: first.unit_id,
         collegeName: first.name,
         degreeType: deg,
@@ -264,8 +392,126 @@ export default function App() {
   };
 
   const handleFieldChange = <K extends keyof StudentInput>(key: K, value: StudentInput[K]) => {
+    if (key === 'homeState') {
+      homeStateCustomizedRef.current = true;
+    }
     setActivePresetId(null);
     setInput((prev) => ({ ...prev, [key]: value }));
+  };
+
+  // Compare Tab handlers
+  const handleCompareStateChange = async (stateCode: string) => {
+    setCompareManualLock(true);
+    setCompareError(null);
+    setLoadingCompare(true);
+    try {
+      const list = await fetchCollegesByState(stateCode);
+      setCompareColleges(list);
+      const picked =
+        pickSmartCompareCollege(list, input.collegeId, 'public') ?? list[0];
+      if (!picked) {
+        setLoadingCompare(false);
+        return;
+      }
+      const deg = picked.degrees.includes('bachelors') ? 'bachelors' : picked.degrees[0];
+      const mRes = await fetchMajorsForCollege(picked.unit_id, deg);
+      setCompareMajors(mRes.majors);
+      const matchingMajor =
+        mRes.majors.find((m) => m.name.toLowerCase() === input.major.toLowerCase()) ??
+        mRes.majors.find((m) => m.at_school) ??
+        mRes.majors[0];
+      const nextInput: StudentInput = {
+        collegeState: stateCode,
+        collegeId: picked.unit_id,
+        collegeName: picked.name,
+        degreeType: deg,
+        major: matchingMajor?.name ?? input.major,
+        homeState: input.homeState,
+        housing: 'on_campus',
+        familyIncome: input.familyIncome,
+        parentContribution: 0,
+        workContribution: 0,
+        externalScholarship: 0,
+      };
+      setCompareInput(nextInput);
+      await runComparePlan(nextInput);
+    } catch (err) {
+      setCompareError(err instanceof Error ? err.message : 'Failed to load colleges.');
+      setLoadingCompare(false);
+    }
+  };
+
+  const handleCompareCollegeChange = async (collegeId: string) => {
+    setCompareManualLock(true);
+    const school = compareColleges.find((c) => c.unit_id === collegeId);
+    if (!school) return;
+    const deg = school.degrees.includes('bachelors') ? 'bachelors' : school.degrees[0];
+    setLoadingCompare(true);
+    setCompareError(null);
+    try {
+      const mRes = await fetchMajorsForCollege(collegeId, deg);
+      setCompareMajors(mRes.majors);
+      const matchingMajor =
+        mRes.majors.find((m) => m.name.toLowerCase() === compareInput.major.toLowerCase()) ??
+        mRes.majors.find((m) => m.name.toLowerCase() === input.major.toLowerCase()) ??
+        mRes.majors.find((m) => m.at_school) ??
+        mRes.majors[0];
+      const nextInput: StudentInput = {
+        ...compareInput,
+        collegeId,
+        collegeName: school.name,
+        degreeType: deg,
+        major: matchingMajor?.name ?? compareInput.major,
+        familyIncome: input.familyIncome,
+      };
+      setCompareInput(nextInput);
+      await runComparePlan(nextInput);
+    } catch (err) {
+      setCompareError(err instanceof Error ? err.message : 'Failed to load majors.');
+      setLoadingCompare(false);
+    }
+  };
+
+  const handleCompareMajorChange = async (majorName: string) => {
+    setCompareManualLock(true);
+    const nextInput: StudentInput = {
+      ...compareInput,
+      major: majorName,
+      familyIncome: input.familyIncome,
+    };
+    setCompareInput(nextInput);
+    await runComparePlan(nextInput);
+  };
+
+  const handleAutoInStatePublic = () => {
+    setCompareManualLock(false);
+    void loadAutoCompare(input, 'public');
+  };
+
+  const handleSwapToCompare = async () => {
+    if (!comparePlan) return;
+    const prevPrimary = input;
+    const nextPrimary = { ...compareInput, familyIncome: input.familyIncome };
+    setActivePresetId(null);
+    setInput(nextPrimary);
+    setCompareInput(prevPrimary);
+    setComparePlan(plan);
+    setCompareManualLock(true);
+    void loadColleges(nextPrimary.collegeState).catch(() => {});
+    void loadMajors(nextPrimary.collegeId, nextPrimary.degreeType).catch(() => {});
+    void fetchCollegesByState(prevPrimary.collegeState)
+      .then((list) => setCompareColleges(list))
+      .catch(() => {});
+    void fetchMajorsForCollege(prevPrimary.collegeId, prevPrimary.degreeType)
+      .then((res) => setCompareMajors(res.majors))
+      .catch(() => {});
+    await runSimulation(nextPrimary);
+    setActiveTab('life');
+    showToast(
+      lang === 'en'
+        ? `Switched main plan to ${nextPrimary.collegeName}`
+        : `已将主方案切换为 ${nextPrimary.collegeName}`
+    );
   };
 
   const activeCity = useMemo(
@@ -284,6 +530,18 @@ export default function App() {
       useGracePeriod
     );
   }, [plan, activeCity, lifestyle, repaymentMode, activeShockIds, useGracePeriod]);
+
+  const compareSim = useMemo(() => {
+    if (!comparePlan) return null;
+    return simulateFirstYearBudget(
+      comparePlan,
+      activeCity,
+      lifestyle,
+      repaymentMode,
+      activeShockIds,
+      useGracePeriod
+    );
+  }, [comparePlan, activeCity, lifestyle, repaymentMode, activeShockIds, useGracePeriod]);
 
   const baselineSim = useMemo(() => {
     if (!baselinePlan) return null;
@@ -308,6 +566,33 @@ export default function App() {
     await runSimulation(nextInput);
   };
 
+  const handleToggleCommuteHome = async () => {
+    const nextHousing =
+      input.housing === 'off_campus_with_family' ? 'on_campus' : 'off_campus_with_family';
+    const nextInput: StudentInput = { ...input, housing: nextHousing };
+    setActivePresetId(null);
+    setInput(nextInput);
+    await runSimulation(nextInput);
+  };
+
+  const handleSubmitPrimary = (overrideInput?: StudentInput) => {
+    const target = overrideInput ?? input;
+    void runSimulation(target);
+    if (!compareManualLock) {
+      const currentSchool = colleges.find((c) => c.unit_id === target.collegeId);
+      const isInStatePublic =
+        currentSchool?.sector === 'public' && target.collegeState === target.homeState;
+      const wantSector = isInStatePublic ? 'private' : 'public';
+      void loadAutoCompare(target, wantSector);
+    } else if (compareInput.collegeId) {
+      void runComparePlan({
+        ...compareInput,
+        homeState: target.homeState,
+        familyIncome: target.familyIncome,
+      });
+    }
+  };
+
   const currentPinId = useMemo(() => {
     if (!plan || !simulation) return '';
     return [
@@ -316,10 +601,10 @@ export default function App() {
       activeCity.id,
       simulation.selectedRepayment.mode,
       lifestyle.housing,
-      lifestyle.onParentsInsurance ? 'ins1' : 'ins0',
+      input.housing || 'def',
       input.workContribution,
     ].join('|');
-  }, [plan, simulation, activeCity.id, lifestyle.housing, lifestyle.onParentsInsurance, input.workContribution]);
+  }, [plan, simulation, activeCity.id, lifestyle.housing, input.housing, input.workContribution]);
 
   const isPinned = pinned.some((p) => p.id === currentPinId);
 
@@ -336,16 +621,10 @@ export default function App() {
           ? t.modeLowestFixed
           : t.modeMinimum;
     const landlordStatus = simulation.landlordCheck.exempt
-      ? lang === 'en'
-        ? 'Exempt'
-        : '免审'
+      ? t.qMoveOutExempt
       : simulation.landlordCheck.passed
-        ? lang === 'en'
-          ? 'Approved'
-          : '通过'
-        : lang === 'en'
-          ? 'Guarantor'
-          : '需担保';
+        ? t.qMoveOutPass
+        : t.qMoveOutFail;
 
     const item: PinnedScenario = {
       id: currentPinId,
@@ -362,9 +641,7 @@ export default function App() {
     const nextCount = Math.min(3, pinned.length + 1);
     setPinned((prev) => [item, ...prev].slice(0, 3));
     showToast(
-      lang === 'en'
-        ? `Pinned to Compare (${nextCount}/3)`
-        : `已固定到对比 (${nextCount}/3)`
+      lang === 'en' ? `Saved to shortlist (${nextCount}/3)` : `已存进备选清单 (${nextCount}/3)`
     );
   };
 
@@ -382,7 +659,7 @@ export default function App() {
       onParentsInsurance: true,
     }));
     setRepaymentMode('lowest_fixed');
-    setActiveTab('payday');
+    setActiveTab('life');
     await runSimulation(nextInput);
   };
 
@@ -398,13 +675,42 @@ export default function App() {
 
   const activeTabIndex = TAB_ORDER.indexOf(activeTab);
 
+  const enterSimulator = (targetTab: ActiveTab = 'life') => {
+    setActiveTab(targetTab);
+    setView('simulator');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePickPresetFromIntro = (preset: PresetScenario) => {
+    setActiveTab('life');
+    setView('simulator');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    void handleSelectPreset(preset);
+  };
+
+  if (view === 'intro') {
+    return (
+      <IntroView
+        lang={lang}
+        onToggleLang={() => setLang((l) => (l === 'en' ? 'zh' : 'en'))}
+        onEnterSimulator={enterSimulator}
+        onPickPresetAndEnter={handlePickPresetFromIntro}
+        dataReady={Boolean(plan)}
+      />
+    );
+  }
+
   return (
     <div className="app-shell">
       <Header
         lang={lang}
         onToggleLang={() => setLang((l) => (l === 'en' ? 'zh' : 'en'))}
         pinnedCount={pinned.length}
-        onOpenCompare={() => setActiveTab('math')}
+        onOpenCompare={() => setActiveTab('compare')}
+        onBackToIntro={() => {
+          setView('intro');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       />
 
       <main>
@@ -422,7 +728,7 @@ export default function App() {
           onCollegeChange={(id) => void handleCollegeChange(id)}
           onDegreeChange={(d) => void handleDegreeChange(d)}
           onFieldChange={handleFieldChange}
-          onSubmit={() => void runSimulation(input)}
+          onSubmit={handleSubmitPrimary}
         />
 
         <div
@@ -433,9 +739,9 @@ export default function App() {
         >
           <span className="tab-glider" aria-hidden="true" />
           {([
-            { id: 'payday', label: t.tabPayday, Icon: Wallet },
-            { id: 'cliff', label: t.tabCliff, Icon: CalendarClock },
-            { id: 'math', label: t.tabMath, Icon: Scale },
+            { id: 'life', label: t.tabLife, Icon: UserRound },
+            { id: 'compare', label: t.tabCompare, Icon: Scale },
+            { id: 'traps', label: t.tabTraps, Icon: ShieldAlert },
           ] as const).map(({ id, label, Icon }, idx) => (
             <button
               key={id}
@@ -451,7 +757,7 @@ export default function App() {
             >
               <Icon size={15} aria-hidden="true" />
               <span>{label}</span>
-              {id === 'math' && pinned.length > 0 && (
+              {id === 'compare' && pinned.length > 0 && (
                 <span className="badge-count tabular">{pinned.length}</span>
               )}
             </button>
@@ -490,8 +796,8 @@ export default function App() {
           </div>
         ) : (
           <div key={activeTab} className="tab-panel-animate">
-            {activeTab === 'payday' && (
-              <div id="panel-payday" role="tabpanel" aria-labelledby="tab-payday">
+            {activeTab === 'life' && (
+              <div id="panel-life" role="tabpanel" aria-labelledby="tab-life">
                 <PaydayRealityTab
                   lang={lang}
                   plan={plan}
@@ -507,18 +813,52 @@ export default function App() {
                     setLifestyle((prev) => ({ ...prev, [key]: value }))
                   }
                   onToggleActionMove={(field, amt) => void handleToggleActionMove(field, amt)}
+                  onToggleCommuteHome={() => void handleToggleCommuteHome()}
                   onPinScenario={handlePinScenario}
+                  onOpenCompare={() => setActiveTab('compare')}
                 />
               </div>
             )}
 
-            {activeTab === 'cliff' && (
-              <div id="panel-cliff" role="tabpanel" aria-labelledby="tab-cliff">
-                <MonthSevenTab
+            {activeTab === 'compare' && (
+              <div id="panel-compare" role="tabpanel" aria-labelledby="tab-compare">
+                <CompareTab
                   lang={lang}
+                  homeState={input.homeState}
+                  primaryPlan={plan}
+                  primarySim={simulation}
+                  compareInput={compareInput}
+                  comparePlan={comparePlan}
+                  compareSim={compareSim}
+                  compareColleges={compareColleges}
+                  compareMajors={compareMajors}
+                  loadingCompare={loadingCompare}
+                  compareError={compareError}
+                  onCompareStateChange={(s) => void handleCompareStateChange(s)}
+                  onCompareCollegeChange={(id) => void handleCompareCollegeChange(id)}
+                  onCompareMajorChange={(m) => void handleCompareMajorChange(m)}
+                  onAutoInStatePublic={handleAutoInStatePublic}
+                  onRetryCompare={() => void runComparePlan(compareInput)}
+                  onSwapToCompare={() => void handleSwapToCompare()}
+                  pinned={pinned}
+                  onRemovePin={(id) => setPinned((prev) => prev.filter((p) => p.id !== id))}
+                  onClearPins={() => setPinned([])}
+                />
+              </div>
+            )}
+
+            {activeTab === 'traps' && (
+              <div id="panel-traps" role="tabpanel" aria-labelledby="tab-traps">
+                <TrapsAndParentTab
+                  lang={lang}
+                  plan={plan}
                   sim={simulation}
+                  comparePlan={comparePlan}
+                  compareSim={compareSim}
                   useGracePeriod={useGracePeriod}
                   activeShockIds={activeShockIds}
+                  preservedAidAmount={preservedAidAmount}
+                  usedTwoStepScholarshipFlow={usedTwoStepFlow}
                   onToggleGracePeriod={() => setUseGracePeriod((v) => !v)}
                   onRepaymentModeChange={setRepaymentMode}
                   onToggleShock={(id) =>
@@ -526,22 +866,8 @@ export default function App() {
                       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
                     )
                   }
-                />
-              </div>
-            )}
-
-            {activeTab === 'math' && (
-              <div id="panel-math" role="tabpanel" aria-labelledby="tab-math">
-                <CollegeMathTab
-                  lang={lang}
-                  plan={plan}
-                  sim={simulation}
-                  preservedAidAmount={preservedAidAmount}
-                  usedTwoStepScholarshipFlow={usedTwoStepFlow}
-                  pinned={pinned}
                   onApplyQuickFix={() => void handleApplyQuickFix()}
-                  onRemovePin={(id) => setPinned((prev) => prev.filter((p) => p.id !== id))}
-                  onClearPins={() => setPinned([])}
+                  onNotify={showToast}
                 />
               </div>
             )}
@@ -562,7 +888,7 @@ export default function App() {
             className="toast-action"
             onClick={() => {
               setToastMsg(null);
-              setActiveTab('math');
+              setActiveTab('compare');
             }}
           >
             {lang === 'en' ? 'View' : '查看'}

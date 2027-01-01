@@ -1,34 +1,42 @@
-# LifeAfterGrad — Age-22 First-Year Reality Simulator
+# LifeAfterGrad — What Does Age 22 Actually Feel Like?
 
 **Live Demo:** https://justawingtip.github.io/life-after-grad/
 
 Built for **Cosmo Hacks 2026** (Middle/High School Division + GradBuddy Track).
 
-Most college cost calculators stop at total debt. **LifeAfterGrad** lets students *test age 22 before signing at 18* — turning real tuition, aid, salaries, and loan plans from the live **GradBuddy Plan API** into both vivid daily reality **and** concrete hope for buying back your freedom.
+*Everyone asks where you're going. Nobody asks what 22 will actually feel like.*
 
-## Three Focused Tabs
+Most college cost calculators dump spreadsheets and total loan debt on 17-year-olds who don't even know what their parents make pre-tax. **LifeAfterGrad** starts with a plain-English context page explaining *why this matters before May 1*, then hands students into an interactive simulator powered by live tuition, grants, salaries, and student-loan plans from the **GradBuddy Plan API**.
 
-### 1. Payday Reality
-- **Weekly Free Cash** hero figure & equation (`Take-home − Loans − City life`) with an interactive paycheck breakdown bar.
-- **9–5 Workday Clock**: translates your loan payment into the exact time each morning you start earning for yourself (e.g. `11:20 AM`).
-- **The Friday Night Test**: puts weekly leftover cash in real context (dinner with coworkers, coffees, Ubers, or deficit warning).
-- **Landlord Approval Check**: applies real screening rules (**40× Annual** in NYC, **3× Monthly** elsewhere) plus move-in deposit cash needed.
-- **Buy Back Your Morning**: toggle small pre-signing moves (`Campus Job +$3,500/yr`, `1 External Scholarship +$3,000/yr`, `Summer Job / Family Help +$2,000/yr`) and immediately see minutes reclaimed each morning, months shaved off debt, and total dollars saved vs. baseline.
-- **Your Finish Line: Debt-Free Day**: shows the exact age & year your loans end, the instant "raise" you give yourself when payments stop, and what that money unlocks (paid-off car, travel, home down payment) — alongside Year-1 milestone progress bars.
-- **Everyday Choices & Hidden Age-22 Deductions**: housing, food, commute, **Parents' Health Plan (<26)**, and **4% 401(k) Match**.
+## Context-First Flow
 
-### 2. Month-7 Cliff
-- **6-Month Federal Grace Period Illusion**: toggle federal grace period ON/OFF to see Months 1–6 breathing room vs. the Month-7 repayment drop.
-- **Interactive 12-Month Bank Balance Chart**: hover any month for balance, loan paid, and shock bill details.
-- **Repayment Strategy Switcher**: compare GradBuddy's **Recommended**, **Lowest Fixed**, and **Minimum Only** repayment plans.
-- **Year-1 Surprise Bills**: toggle broker fee/moving, work laptop, car repair, and dental/urgent care shocks.
+### Intro Story Page (Before the Numbers)
+- Immediately tells a first-time visitor what the site is saying — no guessing, no cold form wall.
+- Three *"The letter says vs. Age 22 feels like"* contrasts set real emotional stakes in seconds.
+- Three senior dilemma entry cards jump directly into the matching live scenario, while GradBuddy API data pre-warms silently in the background.
 
-### 3. College Math & Compare
-- **Live GradBuddy Plan API** integration (`https://plan.gradbuddy.io/v1/colleges`, `/v1/colleges/{id}/majors`, and `POST /v1/plan` with `partner: "lifeaftergrad"`).
-- **Two-step external scholarship preservation**: fetches GradBuddy's baseline aid estimate first, then stacks external scholarships on top so default grants are never wiped out.
-- **4-Year College Borrowing Breakdown** table and **signed `gradbuddy.io` share links**.
-- **Pinned Scenario Comparison** (up to 3 school/city/strategy combos) with automatic **Best Cash Flow** and **Lowest Interest** badges.
-- **Bilingual UI**: English (default) / 简体中文 toggle.
+## Three Acts Built for Real Seniors
+
+### 1. Your Age-22 Life
+- **Rough-guess family income tiers** (`Not sure (~$70k)`, `Tight`, `Middle`, `Comfortable`) with an optional `Exact $` toggle — no accounting quiz up front.
+- **Age-22 Verdict Hero** centered on the **4 questions that actually matter**:
+  1. *Can you move out?* (NYC 40× annual / 3× monthly landlord rule + move-in cash needed)
+  2. *When do you earn for YOU?* (9–5 workday clock showing when loans stop eating your morning)
+  3. *The Friday night test* (real weekly breathing room + Thanksgiving flight cost in days)
+  4. *Can you quit a toxic first job?* (walk-away power based on building a 3-month quit fund)
+- **Collapsible paycheck math drawer**: keeps the full take-home equation and interactive paycheck breakdown bar one click away without burying the human story.
+- **You're Still 18 — 4 Flip Switches**: toggle commuting from home, an 8 hr/wk campus job, 1 external scholarship (preserving baseline aid via GradBuddy's two-step flow), or summer/family help to watch your morning clock and debt shrink live.
+
+### 2. Dream vs. Reality
+- **Instant side-by-side face-off** (no pinning required): automatically pulls a real in-state public alternative straight from the live GradBuddy API and compares both offers across lease approval, morning clock, weekly cash, quit cushion, borrowed total, and debt-free age.
+- **Honest May 1 tradeoff headline** showing what the dream school costs in real daily freedom.
+- **One-click switch** to adopt the alternative as your main plan, plus a **saved shortlist** (up to 3 offers).
+
+### 3. Traps & Parent Talk
+- **The Month-7 Lease Trap**: plain-English side-by-side view of the 6-month federal grace period illusion vs. the Month-7 bill — plus a Year-1 *"One Bad Month"* stress test that warns you when surprise bills push you onto a credit card.
+- **Collapsible 12-Month Bank Balance Chart & Repayment Strategies**: compare `Pay Less Interest`, `Lower Monthly Bill`, and `Smallest Bill, Most Interest`.
+- **The Parent Talk**: a calm, numbers-backed message (with 3 ice-breaker questions) you can copy and text your parents before May 1.
+- **Official 4-Year Receipt**: full GradBuddy borrowing table, two-step aid preservation readout, and signed `gradbuddy.io` share link (`partner: "lifeaftergrad"`).
 
 ## Run Locally
 
@@ -47,6 +55,7 @@ npm run build
 - **Vite 6 + React 19 + TypeScript 5.8**
 - **GradBuddy Plan API** (live, no API key required)
 - **Lucide Icons** + custom CSS motion system (supports `prefers-reduced-motion`)
+- **Bilingual UI**: English (default) / 简体中文
 
 ## AI Disclosure
-Built with AI coding assistance for UI scaffolding, TypeScript types, animations, and tax/cost-of-living modeling helpers. All tuition, aid estimates, projected salaries, and student-loan plans are fetched live from the GradBuddy Plan API. City rents, taxes, and everyday expenses are modeled estimates for educational use only (not financial advice).
+Built with AI coding assistance for UI scaffolding, TypeScript types, copy framing, and tax/cost-of-living modeling helpers. All tuition, aid estimates, projected salaries, and student-loan plans are fetched live from the GradBuddy Plan API. City rents, taxes, and everyday expenses are modeled estimates for educational use only (not financial advice).
