@@ -65,9 +65,23 @@ export default function App() {
   });
   const [activeShockIds, setActiveShockIds] = useState<string[]>(['moving-deposit']);
   const [pinned, setPinned] = useState<PinnedScenario[]>([]);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const requestSeq = useRef(0);
+  const toastTimer = useRef<number | null>(null);
   const t = UI_TEXT[lang];
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToastMsg(null), 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    };
+  }, []);
 
   const loadColleges = useCallback(async (stateCode: string): Promise<CollegeSummary[]> => {
     setLoadingColleges(true);
@@ -288,7 +302,13 @@ export default function App() {
       totalInterest: simulation.selectedRepayment.totalInterest,
       debtFreeYear: simulation.selectedRepayment.debtFreeYear,
     };
+    const nextCount = Math.min(3, pinned.length + 1);
     setPinned((prev) => [item, ...prev].slice(0, 3));
+    showToast(
+      lang === 'en'
+        ? `Pinned to Compare (${nextCount}/3)`
+        : `已固定到对比 (${nextCount}/3)`
+    );
   };
 
   const handleApplyQuickFix = async () => {
@@ -319,6 +339,8 @@ export default function App() {
     }
   };
 
+  const activeTabIndex = TAB_ORDER.indexOf(activeTab);
+
   return (
     <div className="app-shell">
       <Header
@@ -346,7 +368,13 @@ export default function App() {
           onSubmit={() => void runSimulation(input)}
         />
 
-        <div className="tabs-bar" role="tablist" aria-label="Simulator views">
+        <div
+          className="tabs-bar"
+          role="tablist"
+          aria-label="Simulator views"
+          style={{ ['--active-idx' as string]: activeTabIndex }}
+        >
+          <span className="tab-glider" aria-hidden="true" />
           {([
             { id: 'payday', label: t.tabPayday, Icon: Wallet },
             { id: 'cliff', label: t.tabCliff, Icon: CalendarClock },
@@ -404,68 +432,59 @@ export default function App() {
             <span>{t.updatingBtn}</span>
           </div>
         ) : (
-          <>
-            <div
-              id="panel-payday"
-              role="tabpanel"
-              aria-labelledby="tab-payday"
-              hidden={activeTab !== 'payday'}
-            >
-              <PaydayRealityTab
-                lang={lang}
-                plan={plan}
-                sim={simulation}
-                city={activeCity}
-                lifestyle={lifestyle}
-                isPinned={isPinned}
-                onCityChange={setCityId}
-                onLifestyleChange={(key, value) =>
-                  setLifestyle((prev) => ({ ...prev, [key]: value }))
-                }
-                onPinScenario={handlePinScenario}
-              />
-            </div>
+          <div key={activeTab} className="tab-panel-animate">
+            {activeTab === 'payday' && (
+              <div id="panel-payday" role="tabpanel" aria-labelledby="tab-payday">
+                <PaydayRealityTab
+                  lang={lang}
+                  plan={plan}
+                  sim={simulation}
+                  city={activeCity}
+                  lifestyle={lifestyle}
+                  isPinned={isPinned}
+                  onCityChange={setCityId}
+                  onLifestyleChange={(key, value) =>
+                    setLifestyle((prev) => ({ ...prev, [key]: value }))
+                  }
+                  onPinScenario={handlePinScenario}
+                />
+              </div>
+            )}
 
-            <div
-              id="panel-cliff"
-              role="tabpanel"
-              aria-labelledby="tab-cliff"
-              hidden={activeTab !== 'cliff'}
-            >
-              <MonthSevenTab
-                lang={lang}
-                sim={simulation}
-                useGracePeriod={useGracePeriod}
-                activeShockIds={activeShockIds}
-                onToggleGracePeriod={() => setUseGracePeriod((v) => !v)}
-                onRepaymentModeChange={setRepaymentMode}
-                onToggleShock={(id) =>
-                  setActiveShockIds((prev) =>
-                    prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-                  )
-                }
-              />
-            </div>
+            {activeTab === 'cliff' && (
+              <div id="panel-cliff" role="tabpanel" aria-labelledby="tab-cliff">
+                <MonthSevenTab
+                  lang={lang}
+                  sim={simulation}
+                  useGracePeriod={useGracePeriod}
+                  activeShockIds={activeShockIds}
+                  onToggleGracePeriod={() => setUseGracePeriod((v) => !v)}
+                  onRepaymentModeChange={setRepaymentMode}
+                  onToggleShock={(id) =>
+                    setActiveShockIds((prev) =>
+                      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+                    )
+                  }
+                />
+              </div>
+            )}
 
-            <div
-              id="panel-math"
-              role="tabpanel"
-              aria-labelledby="tab-math"
-              hidden={activeTab !== 'math'}
-            >
-              <CollegeMathTab
-                lang={lang}
-                plan={plan}
-                sim={simulation}
-                preservedAidAmount={preservedAidAmount}
-                usedTwoStepScholarshipFlow={usedTwoStepFlow}
-                pinned={pinned}
-                onApplyQuickFix={() => void handleApplyQuickFix()}
-                onRemovePin={(id) => setPinned((prev) => prev.filter((p) => p.id !== id))}
-                onClearPins={() => setPinned([])}
-              />
-            </div>
-          </>
+            {activeTab === 'math' && (
+              <div id="panel-math" role="tabpanel" aria-labelledby="tab-math">
+                <CollegeMathTab
+                  lang={lang}
+                  plan={plan}
+                  sim={simulation}
+                  preservedAidAmount={preservedAidAmount}
+                  usedTwoStepScholarshipFlow={usedTwoStepFlow}
+                  pinned={pinned}
+                  onApplyQuickFix={() => void handleApplyQuickFix()}
+                  onRemovePin={(id) => setPinned((prev) => prev.filter((p) => p.id !== id))}
+                  onClearPins={() => setPinned([])}
+                />
+              </div>
+            )}
+          </div>
         )}
       </main>
 
@@ -473,6 +492,22 @@ export default function App() {
         <span>{t.footerNote}</span>
         <span className="partner-tag">Cosmo Hacks 2026 · Middle/High School</span>
       </footer>
+
+      {toastMsg && (
+        <div role="status" aria-live="polite" className="toast-banner">
+          <span>{toastMsg}</span>
+          <button
+            type="button"
+            className="toast-action"
+            onClick={() => {
+              setToastMsg(null);
+              setActiveTab('math');
+            }}
+          >
+            {lang === 'en' ? 'View' : '查看'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Bookmark,
   Check,
@@ -7,6 +8,7 @@ import {
 } from 'lucide-react';
 import { CITIES, CityProfile } from '../data/cities';
 import { BudgetSimulation, formatMoney, LifestyleState } from '../engine/budgetEngine';
+import { useAnimatedNumber } from '../hooks/useAnimatedNumber';
 import { Lang, TIER_COPY, UI_TEXT } from '../i18n/translations';
 import { PlanResponse } from '../types/gradbuddy';
 
@@ -55,9 +57,18 @@ export function PaydayRealityTab({
   onPinScenario,
 }: PaydayRealityTabProps) {
   const t = UI_TEXT[lang];
+  const [hoveredSeg, setHoveredSeg] = useState<string | null>(null);
+
+  const animWeekly = useAnimatedNumber(sim.weeklyFreeCash, 300);
+  const animMonthly = useAnimatedNumber(sim.surplusMonthly, 300);
+  const animTakeHome = useAnimatedNumber(sim.netTakeHomeMonthly, 280);
+  const animLoan = useAnimatedNumber(sim.selectedRepayment.monthlyPayment, 280);
+  const animLiving = useAnimatedNumber(sim.livingCostsMonthly, 280);
+
   const tierInfo = TIER_COPY[sim.comfortTier][lang];
   const positive = sim.weeklyFreeCash >= 0;
   const loanClockPct = Math.min(100, (sim.workForLoanMinutes / 480) * 100);
+  const markerLeftPct = Math.max(12, Math.min(88, loanClockPct));
   const workHrs = Math.floor(sim.workForLoanMinutes / 60);
   const workMins = sim.workForLoanMinutes % 60;
 
@@ -95,11 +106,12 @@ export function PaydayRealityTab({
       color: '#1c7c59',
     },
   ];
+  const activeSegObj = segs.find((s) => s.key === hoveredSeg) ?? null;
 
   return (
     <div className="tab-stack">
       {/* Hero Reality Card */}
-      <section className="card hero-card" aria-label={tierInfo.label}>
+      <section className={`card hero-card mood-${sim.comfortTier}`} aria-label={tierInfo.label}>
         <div className="hero-top">
           <div className="hero-meta-row">
             <span className={`tier-chip tier-${sim.comfortTier}`}>{tierInfo.label}</span>
@@ -138,7 +150,7 @@ export function PaydayRealityTab({
           <div>
             <p className="hero-kicker">{t.weeklyFreeLabel}</p>
             <p className={`hero-big tabular ${positive ? 'positive' : 'negative'}`}>
-              {formatMoney(sim.weeklyFreeCash, true)}
+              {formatMoney(animWeekly, true)}
               <span className="hero-unit">{lang === 'en' ? '/wk' : '/周'}</span>
             </p>
             <p className="hero-headline">{tierInfo.headline}</p>
@@ -146,46 +158,85 @@ export function PaydayRealityTab({
 
           <div className="hero-equation tabular">
             <span>
-              {t.takeHome} <strong>{formatMoney(sim.netTakeHomeMonthly)}</strong>
+              {t.takeHome} <strong>{formatMoney(animTakeHome)}</strong>
             </span>
             <span className="eq-op">−</span>
             <span>
-              {t.loanPay} <strong>{formatMoney(sim.selectedRepayment.monthlyPayment)}</strong>
+              {t.loanPay} <strong>{formatMoney(animLoan)}</strong>
             </span>
             <span className="eq-op">−</span>
             <span>
-              {t.livingPay} <strong>{formatMoney(sim.livingCostsMonthly)}</strong>
+              {t.livingPay} <strong>{formatMoney(animLiving)}</strong>
             </span>
             <span className="eq-op">=</span>
             <strong style={{ color: positive ? 'var(--emerald)' : 'var(--coral)' }}>
-              {formatMoney(sim.surplusMonthly, true)}/mo
+              {formatMoney(animMonthly, true)}/mo
             </strong>
           </div>
         </div>
 
         <div>
-          <div className="stacked-bar" role="img" aria-label={t.paycheckBreakdown}>
-            {segs.map((s) => (
-              <div
-                key={s.key}
-                className="bar-seg"
-                title={`${s.label}: ${formatMoney(s.val)}`}
-                style={{
-                  width: `${Math.max(0, (s.val / grossBase) * 100)}%`,
-                  background: s.color,
-                }}
-              />
-            ))}
-          </div>
-          <div className="bar-legend tabular">
-            {segs.map((s) => (
-              <span key={s.key} className="legend-item">
-                <span className="legend-dot" style={{ background: s.color }} aria-hidden="true" />
-                <span>
-                  {s.label} <strong>{formatMoney(s.val)}</strong>
-                </span>
+          <div className="bar-header-row">
+            <span>{t.paycheckBreakdown}</span>
+            {activeSegObj ? (
+              <span className="bar-callout-pill tabular">
+                {activeSegObj.label} · {formatMoney(activeSegObj.val)}/mo ·{' '}
+                {Math.round((activeSegObj.val / grossBase) * 100)}%
               </span>
-            ))}
+            ) : (
+              <span className="tabular">
+                {formatMoney(sim.grossMonthly)}/mo {lang === 'en' ? 'gross' : '税前'}
+              </span>
+            )}
+          </div>
+
+          <div
+            className="stacked-bar"
+            role="img"
+            aria-label={t.paycheckBreakdown}
+            onMouseLeave={() => setHoveredSeg(null)}
+          >
+            {segs.map((s) => {
+              const isFocused = hoveredSeg === s.key;
+              const isDimmed = hoveredSeg !== null && !isFocused;
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  aria-label={`${s.label}: ${formatMoney(s.val)}`}
+                  className={`bar-seg${isFocused ? ' focused' : ''}${isDimmed ? ' dimmed' : ''}`}
+                  style={{
+                    width: `${Math.max(0, (s.val / grossBase) * 100)}%`,
+                    background: s.color,
+                  }}
+                  onMouseEnter={() => setHoveredSeg(s.key)}
+                  onFocus={() => setHoveredSeg(s.key)}
+                  onBlur={() => setHoveredSeg(null)}
+                />
+              );
+            })}
+          </div>
+
+          <div className="bar-legend tabular" onMouseLeave={() => setHoveredSeg(null)}>
+            {segs.map((s) => {
+              const isFocused = hoveredSeg === s.key;
+              const isDimmed = hoveredSeg !== null && !isFocused;
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  className={`legend-item${isFocused ? ' focused' : ''}${isDimmed ? ' dimmed' : ''}`}
+                  onMouseEnter={() => setHoveredSeg(s.key)}
+                  onFocus={() => setHoveredSeg(s.key)}
+                  onBlur={() => setHoveredSeg(null)}
+                >
+                  <span className="legend-dot" style={{ background: s.color }} aria-hidden="true" />
+                  <span>
+                    {s.label} <strong>{formatMoney(s.val)}</strong>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -198,13 +249,19 @@ export function PaydayRealityTab({
             <span>{t.clockTitle}</span>
           </div>
           <p className="insight-big tabular">{sim.ownPaycheckTime}</p>
-          <div>
+          <div className="clock-meter">
+            <span
+              className="clock-marker tabular"
+              style={{ left: `${markerLeftPct}%` }}
+            >
+              {sim.ownPaycheckTime}
+            </span>
             <div className="clock-track" aria-hidden="true">
               <div className="clock-fill" style={{ width: `${loanClockPct}%` }} />
             </div>
             <div className="clock-labels tabular">
               <span>9:00 AM</span>
-              <span>{t.loanPay}</span>
+              <span>{lang === 'en' ? 'For loans vs you' : '学贷 / 自己'}</span>
               <span>5:00 PM</span>
             </div>
           </div>
@@ -221,7 +278,7 @@ export function PaydayRealityTab({
             <span>{t.fridayTitle}</span>
           </div>
           <p className={`insight-big tabular ${positive ? 'pass' : 'fail'}`}>
-            {formatMoney(sim.weeklyFreeCash, true)}
+            {formatMoney(animWeekly, true)}
             <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--muted)' }}>
               {lang === 'en' ? '/wk' : '/周'}
             </span>
@@ -355,7 +412,9 @@ export function PaydayRealityTab({
               <span className="toggle-title">{t.parentsInsLabel}</span>
               <span className="toggle-sub">{t.parentsInsSub}</span>
             </span>
-            <span className="switch-pill">{lifestyle.onParentsInsurance ? 'ON' : 'OFF'}</span>
+            <span className="switch-track" aria-hidden="true">
+              <span className="switch-thumb" />
+            </span>
           </button>
 
           <button
@@ -372,7 +431,9 @@ export function PaydayRealityTab({
                   : `白拿公司每年 ${formatMoney(sim.grossAnnual * 0.04)} 匹配`}
               </span>
             </span>
-            <span className="switch-pill">{lifestyle.contribute401k ? 'ON' : 'OFF'}</span>
+            <span className="switch-track" aria-hidden="true">
+              <span className="switch-thumb" />
+            </span>
           </button>
         </div>
       </section>

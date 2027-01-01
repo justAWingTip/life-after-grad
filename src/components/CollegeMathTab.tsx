@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, ExternalLink, Lightbulb, Trash2 } from 'lucide-react';
+import { Award, Check, Copy, ExternalLink, Lightbulb, Trash2 } from 'lucide-react';
 import { BudgetSimulation, formatMoney } from '../engine/budgetEngine';
 import { Lang, UI_TEXT } from '../i18n/translations';
 import { PlanResponse } from '../types/gradbuddy';
@@ -46,6 +46,9 @@ export function CollegeMathTab({
   const collegeYears = plan.headline?.breakdown?.college_years ?? [];
   const showQuickFix =
     sim.comfortTier === 'red' || sim.comfortTier === 'paycheck' || sim.comfortTier === 'tight';
+
+  const bestCash = pinned.length >= 2 ? Math.max(...pinned.map((p) => p.weeklyFreeCash)) : null;
+  const lowestInterest = pinned.length >= 2 ? Math.min(...pinned.map((p) => p.totalInterest)) : null;
 
   const handleCopy = async () => {
     try {
@@ -157,58 +160,79 @@ export function CollegeMathTab({
 
         {pinned.length > 0 && (
           <div className="compare-grid tabular">
-            {pinned.map((item) => (
-              <div key={item.id} className="compare-col">
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
-                  <div>
-                    <strong style={{ fontSize: '0.9rem' }}>{item.label}</strong>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-                      {item.cityLabel} · {item.repaymentLabel}
+            {pinned.map((item) => {
+              const isBestCash = bestCash !== null && item.weeklyFreeCash === bestCash;
+              const isLowestInt = lowestInterest !== null && item.totalInterest === lowestInterest;
+              return (
+                <div key={item.id} className="compare-col">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
+                    <div>
+                      <strong style={{ fontSize: '0.9rem' }}>{item.label}</strong>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+                        {item.cityLabel} · {item.repaymentLabel}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="pill-btn"
+                      style={{ minBlockSize: 28, padding: '0 9px', fontSize: '0.73rem' }}
+                      onClick={() => onRemovePin(item.id)}
+                    >
+                      {t.remove}
+                    </button>
+                  </div>
+
+                  {(isBestCash || isLowestInt) && (
+                    <div className="winner-row">
+                      {isBestCash && (
+                        <span className="winner-badge">
+                          <Award size={11} aria-hidden="true" />
+                          <span>{lang === 'en' ? 'Best Cash Flow' : '最优现金流'}</span>
+                        </span>
+                      )}
+                      {isLowestInt && (
+                        <span className="winner-badge">
+                          <Award size={11} aria-hidden="true" />
+                          <span>{lang === 'en' ? 'Lowest Interest' : '最低利息'}</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="compare-metrics">
+                    <div>
+                      <span className="compare-metric-label">{lang === 'en' ? 'Weekly Free' : '每周自由钱'}</span>
+                      <span
+                        className="compare-metric-val"
+                        style={{ color: item.weeklyFreeCash >= 0 ? 'var(--emerald)' : 'var(--coral)' }}
+                      >
+                        {formatMoney(item.weeklyFreeCash, true)}/wk
+                      </span>
+                    </div>
+                    <div>
+                      <span className="compare-metric-label">{lang === 'en' ? 'Work-for-Loan Until' : '替学贷打工到'}</span>
+                      <span className="compare-metric-val">{item.ownPaycheckTime}</span>
+                    </div>
+                    <div>
+                      <span className="compare-metric-label">{lang === 'en' ? 'Landlord Rule' : '房东审核'}</span>
+                      <span className="compare-metric-val">{item.landlordStatus}</span>
+                    </div>
+                    <div>
+                      <span className="compare-metric-label">{t.colBorrowed}</span>
+                      <span className="compare-metric-val">{formatMoney(item.borrowed)}</span>
+                    </div>
+                    <div>
+                      <span className="compare-metric-label">{lang === 'en' ? 'Interest' : '总利息'}</span>
+                      <span className="compare-metric-val">{formatMoney(item.totalInterest)}</span>
+                    </div>
+                    <div>
+                      <span className="compare-metric-label">{t.debtFree}</span>
+                      <span className="compare-metric-val">{item.debtFreeYear}</span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="pill-btn"
-                    style={{ minBlockSize: 28, padding: '0 9px', fontSize: '0.73rem' }}
-                    onClick={() => onRemovePin(item.id)}
-                  >
-                    {t.remove}
-                  </button>
                 </div>
-
-                <div className="compare-metrics">
-                  <div>
-                    <span className="compare-metric-label">{lang === 'en' ? 'Weekly Free' : '每周自由钱'}</span>
-                    <span
-                      className="compare-metric-val"
-                      style={{ color: item.weeklyFreeCash >= 0 ? 'var(--emerald)' : 'var(--coral)' }}
-                    >
-                      {formatMoney(item.weeklyFreeCash, true)}/wk
-                    </span>
-                  </div>
-                  <div>
-                    <span className="compare-metric-label">{lang === 'en' ? 'Work-for-Loan Until' : '替学贷打工到'}</span>
-                    <span className="compare-metric-val">{item.ownPaycheckTime}</span>
-                  </div>
-                  <div>
-                    <span className="compare-metric-label">{lang === 'en' ? 'Landlord Rule' : '房东审核'}</span>
-                    <span className="compare-metric-val">{item.landlordStatus}</span>
-                  </div>
-                  <div>
-                    <span className="compare-metric-label">{t.colBorrowed}</span>
-                    <span className="compare-metric-val">{formatMoney(item.borrowed)}</span>
-                  </div>
-                  <div>
-                    <span className="compare-metric-label">{lang === 'en' ? 'Interest' : '总利息'}</span>
-                    <span className="compare-metric-val">{formatMoney(item.totalInterest)}</span>
-                  </div>
-                  <div>
-                    <span className="compare-metric-label">{t.debtFree}</span>
-                    <span className="compare-metric-val">{item.debtFreeYear}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

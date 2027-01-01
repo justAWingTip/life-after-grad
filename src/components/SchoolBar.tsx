@@ -35,6 +35,44 @@ const DEGREE_LABELS: Record<DegreeType, { en: string; zh: string }> = {
   masters: { en: "Master's", zh: '硕士' },
 };
 
+let cachedDisplayTransitionSupport: boolean | undefined;
+
+function canTransitionDisplay(): boolean {
+  if (cachedDisplayTransitionSupport !== undefined) return cachedDisplayTransitionSupport;
+  if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
+    return false;
+  }
+  const probe = document.createElement('div');
+  probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = 'none';
+  cachedDisplayTransitionSupport = getComputedStyle(probe).display === 'block';
+  probe.remove();
+  return cachedDisplayTransitionSupport;
+}
+
+function supportsTopLayerExit(): boolean {
+  return Boolean(window.CSS?.supports?.('overlay', 'auto')) && canTransitionDisplay();
+}
+
+async function closeTopLayerDialog(dialog: HTMLDialogElement | null): Promise<void> {
+  if (!dialog || !dialog.open) return;
+  if (!supportsTopLayerExit()) {
+    dialog.setAttribute('data-closing', '');
+    const animations = dialog.getAnimations({ subtree: true });
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise((r) => setTimeout(r, 400)),
+      ]);
+    }
+    if (!dialog.hasAttribute('data-closing')) return;
+    dialog.removeAttribute('data-closing');
+  }
+  dialog.close();
+}
+
 export function SchoolBar({
   lang,
   activePresetId,
@@ -174,7 +212,28 @@ export function SchoolBar({
         </button>
       </form>
 
-      <dialog ref={dialogRef} className="aid-dialog" aria-labelledby="aid-dialog-title">
+      {(submitting || loadingColleges || loadingMajors) && (
+        <div
+          role="progressbar"
+          aria-label={t.updatingBtn}
+          className="bar-loader"
+        />
+      )}
+
+      <dialog
+        ref={dialogRef}
+        className="aid-dialog"
+        aria-labelledby="aid-dialog-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          void closeTopLayerDialog(dialogRef.current);
+        }}
+        onClick={(e) => {
+          if (e.target === dialogRef.current) {
+            void closeTopLayerDialog(dialogRef.current);
+          }
+        }}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
           <div>
             <h2 id="aid-dialog-title" className="section-heading">
@@ -187,7 +246,7 @@ export function SchoolBar({
             className="pill-btn"
             style={{ minBlockSize: 32, padding: '0 8px' }}
             aria-label={t.cancelBtn}
-            onClick={() => dialogRef.current?.close()}
+            onClick={() => void closeTopLayerDialog(dialogRef.current)}
           >
             <X size={15} aria-hidden="true" />
           </button>
@@ -300,7 +359,7 @@ export function SchoolBar({
           <button
             type="button"
             className="btn-secondary"
-            onClick={() => dialogRef.current?.close()}
+            onClick={() => void closeTopLayerDialog(dialogRef.current)}
           >
             {t.cancelBtn}
           </button>
@@ -308,7 +367,7 @@ export function SchoolBar({
             type="button"
             className="btn-primary"
             onClick={() => {
-              dialogRef.current?.close();
+              void closeTopLayerDialog(dialogRef.current);
               onSubmit();
             }}
           >

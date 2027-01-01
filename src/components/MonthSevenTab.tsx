@@ -1,5 +1,6 @@
 import { Zap } from 'lucide-react';
 import { BudgetSimulation, formatMoney, SHOCK_EVENTS } from '../engine/budgetEngine';
+import { useAnimatedNumber } from '../hooks/useAnimatedNumber';
 import { Lang, UI_TEXT } from '../i18n/translations';
 import { RepaymentMode } from '../types/gradbuddy';
 import { CashFlowChart } from './CashFlowChart';
@@ -24,6 +25,10 @@ export function MonthSevenTab({
   onToggleShock,
 }: MonthSevenTabProps) {
   const t = UI_TEXT[lang];
+  const animGrace = useAnimatedNumber(sim.gracePeriodMonthlySurplus, 280);
+  const animAfter = useAnimatedNumber(sim.postGraceMonthlySurplus, 280);
+  const animDrop = useAnimatedNumber(sim.month7Drop, 280);
+
   const modes: Array<{ key: RepaymentMode; label: string }> = [
     { key: 'recommended', label: t.modeRecommended },
     { key: 'lowest_fixed', label: t.modeLowestFixed },
@@ -49,7 +54,9 @@ export function MonthSevenTab({
             <span className="toggle-title" style={{ fontSize: '0.8rem' }}>
               {t.cliffToggle}
             </span>
-            <span className="switch-pill">{useGracePeriod ? 'ON' : 'OFF'}</span>
+            <span className="switch-track" aria-hidden="true">
+              <span className="switch-thumb" />
+            </span>
           </button>
         </div>
 
@@ -57,19 +64,19 @@ export function MonthSevenTab({
           <div className="cliff-stat">
             <span className="cliff-stat-label">{t.graceMonths}</span>
             <span className="cliff-stat-val">
-              {formatMoney(sim.gracePeriodMonthlySurplus, true)}/mo
+              {formatMoney(animGrace, true)}/mo
             </span>
           </div>
           <div className="cliff-stat">
             <span className="cliff-stat-label">{t.afterCliff}</span>
             <span className="cliff-stat-val">
-              {formatMoney(sim.postGraceMonthlySurplus, true)}/mo
+              {formatMoney(animAfter, true)}/mo
             </span>
           </div>
           <div className="cliff-stat drop">
             <span className="cliff-stat-label">{t.month7DropLabel}</span>
             <span className="cliff-stat-val">
-              -{formatMoney(sim.month7Drop)}/mo
+              -{formatMoney(animDrop)}/mo
             </span>
           </div>
         </div>
