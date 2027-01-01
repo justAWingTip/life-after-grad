@@ -4,13 +4,13 @@ import { PlanResponse, RepaymentMode } from '../types/gradbuddy';
 export type HousingChoice = 'family' | 'roommates' | 'solo';
 export type FoodChoice = 'cook' | 'balanced' | 'dining';
 export type TransitChoice = 'transit' | 'car';
-export type LifestyleChoice = 'minimal' | 'balanced' | 'social';
 
 export interface LifestyleState {
   housing: HousingChoice;
   food: FoodChoice;
   transit: TransitChoice;
-  lifestyle: LifestyleChoice;
+  onParentsInsurance: boolean;
+  contribute401k: boolean;
 }
 
 export interface ShockEvent {
@@ -28,37 +28,37 @@ export const SHOCK_EVENTS: ShockEvent[] = [
     id: 'moving-deposit',
     month: 1,
     amount: 2200,
-    label: 'Security Deposit & Moving',
-    labelZh: '搬家押金与置办',
-    description: 'First apartment deposit, movers, and basic furniture.',
-    descriptionZh: '首套租房押金、搬家费和基础家具。',
+    label: 'Broker Fee / Moving & Bed',
+    labelZh: '搬家押金与床垫置办',
+    description: 'Security deposit, movers, and first Ikea run.',
+    descriptionZh: '押金、搬家费和基础家居采购。',
   },
   {
     id: 'work-setup',
     month: 2,
     amount: 950,
-    label: 'Laptop & Work Wardrobe',
-    labelZh: '电脑与职场穿搭',
-    description: 'Upgrade personal gear and interview/office clothes.',
-    descriptionZh: '升级个人设备及入职通勤衣物。',
+    label: 'Work Laptop & Commute Gear',
+    labelZh: '个人电脑与职场穿搭',
+    description: 'Upgrading a college laptop plus office clothes.',
+    descriptionZh: '替换旧电脑和入职通勤衣服。',
   },
   {
     id: 'car-repair',
     month: 4,
     amount: 1100,
-    label: 'Unexpected Car / Transit Hit',
-    labelZh: '突发修车 / 通勤支出',
-    description: 'Tires, brake service, or emergency travel home.',
-    descriptionZh: '换胎保养或突发返乡车票支出。',
+    label: 'Car Repair / Emergency Trip',
+    labelZh: '突发修车 / 急事返乡',
+    description: 'New tires, brakes, or last-minute flight home.',
+    descriptionZh: '换胎保养或临时高价机票。',
   },
   {
     id: 'urgent-care',
-    month: 7,
+    month: 9,
     amount: 750,
-    label: 'Urgent Care / Dental Bill',
-    labelZh: '急诊 / 牙科账单',
-    description: 'Out-of-pocket medical deductible before insurance.',
-    descriptionZh: '医保免赔额内的自付医疗费用。',
+    label: 'Dental / Urgent Care Bill',
+    labelZh: '看牙 / 急诊自付账单',
+    description: 'Out-of-pocket hit before insurance deductible.',
+    descriptionZh: '医保免赔额以内的自付费用。',
   },
 ];
 
@@ -85,13 +85,36 @@ export interface TimelinePoint {
   month: number;
   balance: number;
   netCashFlow: number;
+  loanPaymentThisMonth: number;
+  inGracePeriod: boolean;
   shockAmount: number;
   shockLabels: string[];
+}
+
+export interface LandlordCheck {
+  exempt: boolean;
+  ruleName: '40x Annual' | '3x Monthly';
+  passed: boolean;
+  rentOnly: number;
+  requiredAnnual: number;
+  gapAnnual: number;
+  moveInCashNeeded: number;
+}
+
+export interface LifeMilestones {
+  flightCost: number;
+  flightDays: number | null;
+  moveInMonths: number | null;
+  safetyNetTarget: number;
+  safetyNetMonths: number | null;
 }
 
 export interface BudgetSimulation {
   grossAnnual: number;
   grossMonthly: number;
+  retirement401kMonthly: number;
+  employerMatchAnnual: number;
+  healthInsuranceMonthly: number;
   federalTaxMonthly: number;
   ficaTaxMonthly: number;
   stateTaxMonthly: number;
@@ -102,18 +125,32 @@ export interface BudgetSimulation {
   selectedRepayment: RepaymentOptionMetrics;
   repaymentOptions: Record<RepaymentMode, RepaymentOptionMetrics>;
 
+  federalLoanShare: number;
+  graceLoanMonthly: number;
+  gracePeriodMonthlySurplus: number;
+  postGraceMonthlySurplus: number;
+  month7Drop: number;
+
+  rentOnlyMonthly: number;
+  utilitiesMonthly: number;
   housingMonthly: number;
   foodMonthly: number;
   transitMonthly: number;
-  lifestyleMonthly: number;
+  baseLivingMonthly: number;
   livingCostsMonthly: number;
 
   surplusMonthly: number;
+  weeklyFreeCash: number;
   savingsRate: number;
   loanToTakeHomePct: number;
   rentToTakeHomePct: number;
   emergencyFundMonths: number;
   comfortTier: ComfortTier;
+
+  workForLoanMinutes: number;
+  ownPaycheckTime: string;
+  landlordCheck: LandlordCheck;
+  milestones: LifeMilestones;
 
   timeline: TimelinePoint[];
   endingBalance12Mo: number;
@@ -122,22 +159,16 @@ export interface BudgetSimulation {
 }
 
 const FOOD_MULTIPLIER: Record<FoodChoice, number> = {
-  cook: 0.92,
+  cook: 0.9,
   balanced: 1.55,
-  dining: 2.3,
-};
-
-const LIFESTYLE_SPEND: Record<LifestyleChoice, number> = {
-  minimal: 190,
-  balanced: 420,
-  social: 760,
+  dining: 2.35,
 };
 
 const BASE_GRAD_YEAR = 2031;
+const HEALTH_INSURANCE_COST = 185;
+const FLIGHT_HOME_COST = 420;
+const BASE_ESSENTIALS_BUFFER = 210; // phone, toiletries, modest weekend baseline
 
-/**
- * Estimates 2025-style single-filer federal income tax using standard deduction.
- */
 function estimateFederalAnnualTax(grossAnnual: number): number {
   const stdDeduction = 15000;
   const taxable = Math.max(0, grossAnnual - stdDeduction);
@@ -170,6 +201,27 @@ function getRepaymentMonths(payments: number[] | undefined, fallbackMonths: numb
   return lastPositive || fallbackMonths;
 }
 
+function formatWorkClock(minutesAfterNine: number): string {
+  const clamped = Math.max(0, Math.min(480, Math.round(minutesAfterNine)));
+  const totalMinutes = 9 * 60 + clamped;
+  const hrs24 = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  const suffix = hrs24 >= 12 ? 'PM' : 'AM';
+  const hrs12 = hrs24 > 12 ? hrs24 - 12 : hrs24;
+  return `${hrs12}:${String(mins).padStart(2, '0')} ${suffix}`;
+}
+
+function estimateFederalLoanShare(plan: PlanResponse): number {
+  const loans = plan.headline?.breakdown?.loans;
+  if (!loans || loans.length === 0) return 0.6;
+  const total = loans.reduce((s, l) => s + Math.max(0, l.borrowed || 0), 0);
+  if (total <= 0) return 0.6;
+  const fed = loans
+    .filter((l) => /federal/i.test(l.name) || /direct/i.test(l.key))
+    .reduce((s, l) => s + Math.max(0, l.borrowed || 0), 0);
+  return Math.max(0, Math.min(1, fed / total));
+}
+
 function buildRepaymentOptions(plan: PlanResponse): Record<RepaymentMode, RepaymentOptionMetrics> {
   const minTotal = plan.minimum?.total_cost ?? 0;
   const borrowedFallback =
@@ -199,7 +251,6 @@ function buildRepaymentOptions(plan: PlanResponse): Record<RepaymentMode, Repaym
   const minAvailable = Boolean(plan.minimum);
   const minMonthly = plan.minimum?.total_monthly_payments?.[0] ?? 0;
   const minMonths = getRepaymentMonths(plan.minimum?.total_monthly_payments, 180);
-
   const baselineMinTotal = minAvailable ? minTotal : Math.max(recTotal, fixedTotal);
 
   const make = (
@@ -255,17 +306,29 @@ export function simulateFirstYearBudget(
   city: CityProfile,
   lifestyle: LifestyleState,
   repaymentMode: RepaymentMode,
-  activeShockIds: string[]
+  activeShockIds: string[],
+  useGracePeriod = true
 ): BudgetSimulation {
   const grossAnnual = Math.max(0, plan.person?.starting_income ?? 0);
   const grossMonthly = grossAnnual / 12;
 
-  const federalTaxMonthly = estimateFederalAnnualTax(grossAnnual) / 12;
+  const retirement401kAnnual = lifestyle.contribute401k ? grossAnnual * 0.04 : 0;
+  const retirement401kMonthly = retirement401kAnnual / 12;
+  const employerMatchAnnual = lifestyle.contribute401k ? grossAnnual * 0.04 : 0;
+  const healthInsuranceMonthly = lifestyle.onParentsInsurance ? 0 : HEALTH_INSURANCE_COST;
+
+  const preTaxDeductionAnnual = retirement401kAnnual + healthInsuranceMonthly * 12;
+  const taxableBaseAnnual = Math.max(0, grossAnnual - preTaxDeductionAnnual);
+
+  const federalTaxMonthly = estimateFederalAnnualTax(taxableBaseAnnual) / 12;
   const ficaTaxMonthly = (grossAnnual * 0.0765) / 12;
-  const stateTaxMonthly = (grossAnnual * city.stateTaxRate) / 12;
+  const stateTaxMonthly = (taxableBaseAnnual * city.stateTaxRate) / 12;
   const taxesMonthly = federalTaxMonthly + ficaTaxMonthly + stateTaxMonthly;
   const effectiveTaxRate = grossAnnual > 0 ? (taxesMonthly * 12) / grossAnnual : 0;
-  const netTakeHomeMonthly = Math.max(0, grossMonthly - taxesMonthly);
+  const netTakeHomeMonthly = Math.max(
+    0,
+    grossMonthly - taxesMonthly - retirement401kMonthly - healthInsuranceMonthly
+  );
 
   const repaymentOptions = buildRepaymentOptions(plan);
   let selectedRepayment = repaymentOptions[repaymentMode];
@@ -275,41 +338,100 @@ export function simulateFirstYearBudget(
       : repaymentOptions.minimum;
   }
 
-  const housingMonthly =
+  const rentOnlyMonthly =
     lifestyle.housing === 'family'
-      ? Math.round(city.utilitiesInternet * 0.65)
+      ? 0
       : lifestyle.housing === 'roommates'
-        ? city.roommateRent + city.utilitiesInternet
-        : city.soloRent + Math.round(city.utilitiesInternet * 1.15);
+        ? city.roommateRent
+        : city.soloRent;
 
+  const utilitiesMonthly =
+    lifestyle.housing === 'family'
+      ? Math.round(city.utilitiesInternet * 0.55)
+      : lifestyle.housing === 'roommates'
+        ? city.utilitiesInternet
+        : Math.round(city.utilitiesInternet * 1.15);
+
+  const housingMonthly = rentOnlyMonthly + utilitiesMonthly;
   const foodMonthly = Math.round(city.groceryBase * FOOD_MULTIPLIER[lifestyle.food]);
   const transitMonthly = lifestyle.transit === 'transit' ? city.transitPass : city.carCost;
-  const lifestyleMonthly = LIFESTYLE_SPEND[lifestyle.lifestyle];
-  const livingCostsMonthly = housingMonthly + foodMonthly + transitMonthly + lifestyleMonthly;
+  const baseLivingMonthly = BASE_ESSENTIALS_BUFFER;
+  const livingCostsMonthly = housingMonthly + foodMonthly + transitMonthly + baseLivingMonthly;
 
   const surplusMonthly = netTakeHomeMonthly - selectedRepayment.monthlyPayment - livingCostsMonthly;
+  const weeklyFreeCash = surplusMonthly / 4.333;
   const savingsRate = netTakeHomeMonthly > 0 ? surplusMonthly / netTakeHomeMonthly : 0;
   const loanToTakeHomePct =
     netTakeHomeMonthly > 0 ? (selectedRepayment.monthlyPayment / netTakeHomeMonthly) * 100 : 0;
   const rentToTakeHomePct =
     netTakeHomeMonthly > 0 ? (housingMonthly / netTakeHomeMonthly) * 100 : 0;
 
-  const essentialMonthly = housingMonthly + foodMonthly + transitMonthly + selectedRepayment.monthlyPayment;
-  const startingSavings = 1500;
+  // Clock-In Truth (9:00 AM - 5:00 PM = 480 min workday)
+  const workForLoanMinutes =
+    netTakeHomeMonthly > 0
+      ? Math.min(480, Math.round((selectedRepayment.monthlyPayment / netTakeHomeMonthly) * 480))
+      : 0;
+  const ownPaycheckTime = formatWorkClock(workForLoanMinutes);
 
+  // Real landlord screening rule
+  const isNyc = city.id === 'new-york';
+  const ruleName: '40x Annual' | '3x Monthly' = isNyc ? '40x Annual' : '3x Monthly';
+  const requiredAnnual = isNyc ? rentOnlyMonthly * 40 : rentOnlyMonthly * 3 * 12;
+  const moveInCashNeeded =
+    lifestyle.housing === 'family' ? 0 : rentOnlyMonthly * 2 + 450;
+  const landlordCheck: LandlordCheck = {
+    exempt: lifestyle.housing === 'family',
+    ruleName,
+    passed: lifestyle.housing === 'family' || grossAnnual >= requiredAnnual,
+    rentOnly: rentOnlyMonthly,
+    requiredAnnual,
+    gapAnnual: Math.max(0, requiredAnnual - grossAnnual),
+    moveInCashNeeded,
+  };
+
+  // Tangible Year-1 milestones
+  const essentialMonthly = housingMonthly + foodMonthly + transitMonthly + selectedRepayment.monthlyPayment;
+  const safetyNetTarget = Math.round(essentialMonthly * 3);
+  const dailyFreeCash = surplusMonthly / 30;
+  const milestones: LifeMilestones = {
+    flightCost: FLIGHT_HOME_COST,
+    flightDays: dailyFreeCash > 0 ? Math.ceil(FLIGHT_HOME_COST / dailyFreeCash) : null,
+    moveInMonths:
+      lifestyle.housing === 'family'
+        ? 0
+        : surplusMonthly > 0
+          ? Number((moveInCashNeeded / surplusMonthly).toFixed(1))
+          : null,
+    safetyNetTarget,
+    safetyNetMonths:
+      surplusMonthly > 0 ? Number((safetyNetTarget / surplusMonthly).toFixed(1)) : null,
+  };
+
+  // 6-Month Federal Grace Period Illusion -> Month-7 Cliff
+  const federalLoanShare = estimateFederalLoanShare(plan);
+  const graceLoanMonthly = selectedRepayment.monthlyPayment * (1 - federalLoanShare);
+  const gracePeriodMonthlySurplus = netTakeHomeMonthly - graceLoanMonthly - livingCostsMonthly;
+  const postGraceMonthlySurplus = surplusMonthly;
+  const month7Drop = Math.max(0, gracePeriodMonthlySurplus - postGraceMonthlySurplus);
+
+  const startingSavings = 1500;
   const timeline: TimelinePoint[] = [];
   let balance = startingSavings;
   let totalShocks = 0;
   let lowestBalance12Mo = balance;
 
   for (let m = 1; m <= 12; m++) {
+    const inGracePeriod = useGracePeriod && m <= 6;
+    const loanPaymentThisMonth = inGracePeriod
+      ? graceLoanMonthly
+      : selectedRepayment.monthlyPayment;
     const shocksThisMonth = SHOCK_EVENTS.filter(
       (ev) => ev.month === m && activeShockIds.includes(ev.id)
     );
     const shockAmount = shocksThisMonth.reduce((sum, ev) => sum + ev.amount, 0);
     totalShocks += shockAmount;
 
-    const netCashFlow = surplusMonthly - shockAmount;
+    const netCashFlow = netTakeHomeMonthly - loanPaymentThisMonth - livingCostsMonthly - shockAmount;
     balance += netCashFlow;
     if (balance < lowestBalance12Mo) lowestBalance12Mo = balance;
 
@@ -317,6 +439,8 @@ export function simulateFirstYearBudget(
       month: m,
       balance: Math.round(balance),
       netCashFlow: Math.round(netCashFlow),
+      loanPaymentThisMonth: Math.round(loanPaymentThisMonth),
+      inGracePeriod,
       shockAmount,
       shockLabels: shocksThisMonth.map((s) => s.label),
     });
@@ -336,6 +460,9 @@ export function simulateFirstYearBudget(
   return {
     grossAnnual,
     grossMonthly,
+    retirement401kMonthly,
+    employerMatchAnnual,
+    healthInsuranceMonthly,
     federalTaxMonthly,
     ficaTaxMonthly,
     stateTaxMonthly,
@@ -344,17 +471,29 @@ export function simulateFirstYearBudget(
     netTakeHomeMonthly,
     selectedRepayment,
     repaymentOptions,
+    federalLoanShare,
+    graceLoanMonthly,
+    gracePeriodMonthlySurplus,
+    postGraceMonthlySurplus,
+    month7Drop,
+    rentOnlyMonthly,
+    utilitiesMonthly,
     housingMonthly,
     foodMonthly,
     transitMonthly,
-    lifestyleMonthly,
+    baseLivingMonthly,
     livingCostsMonthly,
     surplusMonthly,
+    weeklyFreeCash,
     savingsRate,
     loanToTakeHomePct,
     rentToTakeHomePct,
     emergencyFundMonths,
     comfortTier,
+    workForLoanMinutes,
+    ownPaycheckTime,
+    landlordCheck,
+    milestones,
     timeline,
     endingBalance12Mo,
     lowestBalance12Mo,

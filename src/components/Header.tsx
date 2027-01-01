@@ -5,10 +5,10 @@ interface HeaderProps {
   lang: Lang;
   onToggleLang: () => void;
   pinnedCount: number;
-  onJumpCompare: () => void;
+  onOpenCompare: () => void;
 }
 
-export function Header({ lang, onToggleLang, pinnedCount, onJumpCompare }: HeaderProps) {
+export function Header({ lang, onToggleLang, pinnedCount, onOpenCompare }: HeaderProps) {
   const t = UI_TEXT[lang];
   return (
     <header className="site-header">
@@ -17,7 +17,7 @@ export function Header({ lang, onToggleLang, pinnedCount, onJumpCompare }: Heade
       </a>
       <div className="brand-group">
         <div className="brand-mark" aria-hidden="true">
-          <Compass size={22} />
+          <Compass size={20} />
         </div>
         <div>
           <h1 id="main-heading" tabIndex={-1} className="brand-title">
@@ -28,9 +28,9 @@ export function Header({ lang, onToggleLang, pinnedCount, onJumpCompare }: Heade
       </div>
 
       <nav aria-label={lang === 'en' ? 'Utilities' : '快捷操作'} className="header-actions">
-        <button type="button" className="pill-btn" onClick={onJumpCompare}>
-          <Layers size={15} aria-hidden="true" />
-          <span>{t.compareBtn}</span>
+        <button type="button" className="pill-btn" onClick={onOpenCompare}>
+          <Layers size={14} aria-hidden="true" />
+          <span>{lang === 'en' ? 'Compare' : '对比'}</span>
           {pinnedCount > 0 && <span className="badge-count tabular">{pinnedCount}</span>}
         </button>
         <button
@@ -39,7 +39,7 @@ export function Header({ lang, onToggleLang, pinnedCount, onJumpCompare }: Heade
           onClick={onToggleLang}
           aria-label={lang === 'en' ? 'Switch interface to Chinese' : '切换界面为英文'}
         >
-          <Globe size={15} aria-hidden="true" />
+          <Globe size={14} aria-hidden="true" />
           <span>{lang === 'en' ? '中文' : 'EN'}</span>
         </button>
       </nav>

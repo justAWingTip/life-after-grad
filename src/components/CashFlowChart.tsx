@@ -4,22 +4,23 @@ import { Lang, UI_TEXT } from '../i18n/translations';
 interface CashFlowChartProps {
   lang: Lang;
   sim: BudgetSimulation;
+  useGracePeriod: boolean;
 }
 
-export function CashFlowChart({ lang, sim }: CashFlowChartProps) {
+export function CashFlowChart({ lang, sim, useGracePeriod }: CashFlowChartProps) {
   const t = UI_TEXT[lang];
-  const width = 680;
-  const height = 220;
-  const padL = 56;
+  const width = 760;
+  const height = 240;
+  const padL = 60;
   const padR = 20;
-  const padT = 20;
+  const padT = 28;
   const padB = 34;
 
   const balances = [1500, ...sim.timeline.map((p) => p.balance)];
   const minVal = Math.min(0, ...balances);
   const maxVal = Math.max(2500, ...balances);
   const span = Math.max(1000, maxVal - minVal);
-  const yPad = span * 0.1;
+  const yPad = span * 0.12;
   const yMin = minVal - yPad;
   const yMax = maxVal + yPad;
 
@@ -34,8 +35,9 @@ export function CashFlowChart({ lang, sim }: CashFlowChartProps) {
   const zeroY = yFor(0);
   const areaPath = `${linePath} L ${xFor(12).toFixed(1)} ${zeroY.toFixed(1)} L ${xFor(0).toFixed(1)} ${zeroY.toFixed(1)} Z`;
   const endsNegative = sim.endingBalance12Mo < 0;
-  const strokeColor = endsNegative ? '#b93232' : '#1e7f5c';
-  const fillColor = endsNegative ? 'rgba(185, 50, 50, 0.11)' : 'rgba(30, 127, 92, 0.11)';
+  const strokeColor = endsNegative ? '#b93232' : '#1c7c59';
+  const fillColor = endsNegative ? 'rgba(185, 50, 50, 0.10)' : 'rgba(28, 124, 89, 0.10)';
+  const cliffX = xFor(6.5);
 
   const yTicks = [yMin + yPad, 0, yMax - yPad].filter(
     (v, i, arr) => arr.findIndex((o) => Math.abs(o - v) < span * 0.18) === i
@@ -48,7 +50,7 @@ export function CashFlowChart({ lang, sim }: CashFlowChartProps) {
           <strong style={{ fontSize: '0.92rem' }}>{t.timelineTitle}</strong>
           <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>{t.timelineSub}</div>
         </div>
-        <div className="chart-stats tabular">
+        <div className="tabular" style={{ display: 'flex', gap: 14, fontSize: '0.82rem' }}>
           <span>
             <span style={{ color: 'var(--muted)' }}>{t.endingCash}: </span>
             <strong style={{ color: endsNegative ? 'var(--coral)' : 'var(--emerald)' }}>
@@ -61,12 +63,6 @@ export function CashFlowChart({ lang, sim }: CashFlowChartProps) {
               {formatMoney(sim.lowestBalance12Mo)}
             </strong>
           </span>
-          <span>
-            <span style={{ color: 'var(--muted)' }}>{t.emergencyRunway}: </span>
-            <strong>
-              {sim.emergencyFundMonths.toFixed(1)} {t.monthsUnit}
-            </strong>
-          </span>
         </div>
       </div>
 
@@ -77,6 +73,38 @@ export function CashFlowChart({ lang, sim }: CashFlowChartProps) {
         className="chart-svg"
       >
         <title>{t.timelineTitle}</title>
+
+        {useGracePeriod && (
+          <g>
+            <rect
+              x={xFor(0)}
+              y={padT}
+              width={cliffX - xFor(0)}
+              height={height - padT - padB}
+              fill="rgba(217, 107, 67, 0.045)"
+            />
+            <line
+              x1={cliffX}
+              x2={cliffX}
+              y1={padT - 6}
+              y2={height - padB}
+              stroke="#d96b43"
+              strokeWidth="1.6"
+              strokeDasharray="5 4"
+            />
+            <text
+              x={cliffX}
+              y={padT - 11}
+              textAnchor="middle"
+              fontSize="11"
+              fontWeight="700"
+              fill="#b64f2a"
+            >
+              {lang === 'en' ? 'Month 7: Grace ends' : '第 7 月：宽限期结束'}
+            </text>
+          </g>
+        )}
+
         {yTicks.map((tick) => {
           const y = yFor(tick);
           return (
@@ -88,7 +116,7 @@ export function CashFlowChart({ lang, sim }: CashFlowChartProps) {
                 y2={y}
                 stroke={Math.abs(tick) < 1 ? '#999487' : '#e5e2d7'}
                 strokeDasharray={Math.abs(tick) < 1 ? '4 4' : undefined}
-                strokeWidth={Math.abs(tick) < 1 ? 1.4 : 1}
+                strokeWidth={Math.abs(tick) < 1 ? 1.3 : 1}
               />
               <text
                 x={padL - 8}
@@ -122,8 +150,8 @@ export function CashFlowChart({ lang, sim }: CashFlowChartProps) {
                 strokeWidth="1.5"
               >
                 <title>
-                  M{pt.month}: {formatMoney(pt.balance)}
-                  {hasShock ? ` (Shock: -${formatMoney(pt.shockAmount)})` : ''}
+                  M{pt.month}: {formatMoney(pt.balance)} | Loan: {formatMoney(pt.loanPaymentThisMonth)}
+                  {hasShock ? ` | Shock: -${formatMoney(pt.shockAmount)}` : ''}
                 </title>
               </circle>
               <text x={cx} y={height - 10} textAnchor="middle" fontSize="11" fill="#5e5d59">
@@ -133,7 +161,7 @@ export function CashFlowChart({ lang, sim }: CashFlowChartProps) {
           );
         })}
         <text x={xFor(0)} y={height - 10} textAnchor="middle" fontSize="11" fill="#5e5d59">
-          {lang === 'en' ? 'Start' : '毕业'}
+          {lang === 'en' ? 'Grad' : '毕业'}
         </text>
       </svg>
     </div>

@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarClock,
+  Loader2,
+  RefreshCw,
+  Scale,
+  Wallet,
+} from 'lucide-react';
 import {
   fetchCollegesByState,
   fetchMajorsForCollege,
   generateLoanPlan,
   GradBuddyApiError,
 } from './api/gradbuddy';
-import { CompareDeck, PinnedScenario } from './components/CompareDeck';
+import { CollegeMathTab, PinnedScenario } from './components/CollegeMathTab';
 import { Header } from './components/Header';
-import { PresetBar } from './components/PresetBar';
-import { RealityDashboard } from './components/RealityDashboard';
-import { SetupPanel } from './components/SetupPanel';
+import { MonthSevenTab } from './components/MonthSevenTab';
+import { PaydayRealityTab } from './components/PaydayRealityTab';
+import { SchoolBar } from './components/SchoolBar';
 import { CITIES } from './data/cities';
 import { PRESET_SCENARIOS, PresetScenario } from './data/presets';
 import { LifestyleState, simulateFirstYearBudget } from './engine/budgetEngine';
@@ -24,10 +31,14 @@ import {
   StudentInput,
 } from './types/gradbuddy';
 
+type ActiveTab = 'payday' | 'cliff' | 'math';
+
 const INITIAL_PRESET = PRESET_SCENARIOS[0];
+const TAB_ORDER: ActiveTab[] = ['payday', 'cliff', 'math'];
 
 export default function App() {
   const [lang, setLang] = useState<Lang>('en');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('payday');
   const [activePresetId, setActivePresetId] = useState<string | null>(INITIAL_PRESET.id);
   const [input, setInput] = useState<StudentInput>(INITIAL_PRESET.input);
 
@@ -44,11 +55,13 @@ export default function App() {
 
   const [cityId, setCityId] = useState(INITIAL_PRESET.cityId);
   const [repaymentMode, setRepaymentMode] = useState<RepaymentMode>('recommended');
+  const [useGracePeriod, setUseGracePeriod] = useState(true);
   const [lifestyle, setLifestyle] = useState<LifestyleState>({
     housing: INITIAL_PRESET.housingChoice,
     food: INITIAL_PRESET.foodChoice,
     transit: INITIAL_PRESET.transitChoice,
-    lifestyle: INITIAL_PRESET.lifestyleChoice,
+    onParentsInsurance: INITIAL_PRESET.onParentsInsurance,
+    contribute401k: INITIAL_PRESET.contribute401k,
   });
   const [activeShockIds, setActiveShockIds] = useState<string[]>(['moving-deposit']);
   const [pinned, setPinned] = useState<PinnedScenario[]>([]);
@@ -132,7 +145,8 @@ export default function App() {
       housing: preset.housingChoice,
       food: preset.foodChoice,
       transit: preset.transitChoice,
-      lifestyle: preset.lifestyleChoice,
+      onParentsInsurance: preset.onParentsInsurance,
+      contribute401k: preset.contribute401k,
     });
     setRepaymentMode('recommended');
     void loadColleges(preset.input.collegeState).catch(() => {});
@@ -177,8 +191,8 @@ export default function App() {
     }));
     try {
       const nextMajors = await loadMajors(collegeId, deg);
-      const keepExisting = nextMajors.find((m) => m.name === input.major);
-      const pickMajor = keepExisting ?? nextMajors.find((m) => m.at_school) ?? nextMajors[0];
+      const keep = nextMajors.find((m) => m.name === input.major);
+      const pickMajor = keep ?? nextMajors.find((m) => m.at_school) ?? nextMajors[0];
       if (pickMajor) {
         setInput((prev) => ({ ...prev, major: pickMajor.name }));
       }
@@ -213,8 +227,15 @@ export default function App() {
 
   const simulation = useMemo(() => {
     if (!plan) return null;
-    return simulateFirstYearBudget(plan, activeCity, lifestyle, repaymentMode, activeShockIds);
-  }, [plan, activeCity, lifestyle, repaymentMode, activeShockIds]);
+    return simulateFirstYearBudget(
+      plan,
+      activeCity,
+      lifestyle,
+      repaymentMode,
+      activeShockIds,
+      useGracePeriod
+    );
+  }, [plan, activeCity, lifestyle, repaymentMode, activeShockIds, useGracePeriod]);
 
   const currentPinId = useMemo(() => {
     if (!plan || !simulation) return '';
@@ -224,10 +245,10 @@ export default function App() {
       activeCity.id,
       simulation.selectedRepayment.mode,
       lifestyle.housing,
+      lifestyle.onParentsInsurance ? 'ins1' : 'ins0',
       input.workContribution,
-      input.externalScholarship,
     ].join('|');
-  }, [plan, simulation, activeCity.id, lifestyle.housing, input.workContribution, input.externalScholarship]);
+  }, [plan, simulation, activeCity.id, lifestyle.housing, lifestyle.onParentsInsurance, input.workContribution]);
 
   const isPinned = pinned.some((p) => p.id === currentPinId);
 
@@ -243,16 +264,28 @@ export default function App() {
         : simulation.selectedRepayment.mode === 'lowest_fixed'
           ? t.modeLowestFixed
           : t.modeMinimum;
+    const landlordStatus = simulation.landlordCheck.exempt
+      ? lang === 'en'
+        ? 'Exempt'
+        : '免审'
+      : simulation.landlordCheck.passed
+        ? lang === 'en'
+          ? 'Approved'
+          : '通过'
+        : lang === 'en'
+          ? 'Guarantor'
+          : '需担保';
+
     const item: PinnedScenario = {
       id: currentPinId,
       label: `${plan.context.college_name} · ${plan.person.major}`,
       cityLabel: `${activeCity.name}, ${activeCity.state}`,
       repaymentLabel: modeLabel,
+      weeklyFreeCash: simulation.weeklyFreeCash,
+      ownPaycheckTime: simulation.ownPaycheckTime,
+      landlordStatus,
       borrowed: simulation.selectedRepayment.totalBorrowed,
       totalInterest: simulation.selectedRepayment.totalInterest,
-      monthlyPayment: simulation.selectedRepayment.monthlyPayment,
-      surplusMonthly: simulation.surplusMonthly,
-      endingBalance12Mo: simulation.endingBalance12Mo,
       debtFreeYear: simulation.selectedRepayment.debtFreeYear,
     };
     setPinned((prev) => [item, ...prev].slice(0, 3));
@@ -265,9 +298,25 @@ export default function App() {
     };
     setActivePresetId(null);
     setInput(nextInput);
-    setLifestyle((prev) => ({ ...prev, housing: 'roommates', transit: 'transit' }));
+    setLifestyle((prev) => ({
+      ...prev,
+      housing: 'roommates',
+      transit: 'transit',
+      onParentsInsurance: true,
+    }));
     setRepaymentMode('lowest_fixed');
+    setActiveTab('payday');
     await runSimulation(nextInput);
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setActiveTab(TAB_ORDER[(idx + 1) % TAB_ORDER.length]);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setActiveTab(TAB_ORDER[(idx - 1 + TAB_ORDER.length) % TAB_ORDER.length]);
+    }
   };
 
   return (
@@ -276,89 +325,148 @@ export default function App() {
         lang={lang}
         onToggleLang={() => setLang((l) => (l === 'en' ? 'zh' : 'en'))}
         pinnedCount={pinned.length}
-        onJumpCompare={() =>
-          document.getElementById('compare-section')?.scrollIntoView({ behavior: 'smooth' })
-        }
+        onOpenCompare={() => setActiveTab('math')}
       />
 
       <main>
-        <PresetBar
+        <SchoolBar
           lang={lang}
           activePresetId={activePresetId}
-          loading={submitting}
+          input={input}
+          colleges={colleges}
+          majors={majors}
+          loadingColleges={loadingColleges}
+          loadingMajors={loadingMajors}
+          submitting={submitting}
           onSelectPreset={(preset) => void handleSelectPreset(preset)}
+          onStateChange={(s) => void handleStateChange(s)}
+          onCollegeChange={(id) => void handleCollegeChange(id)}
+          onDegreeChange={(d) => void handleDegreeChange(d)}
+          onFieldChange={handleFieldChange}
+          onSubmit={() => void runSimulation(input)}
         />
 
-        <div className="workspace-grid">
-          <SetupPanel
-            lang={lang}
-            input={input}
-            colleges={colleges}
-            majors={majors}
-            loadingColleges={loadingColleges}
-            loadingMajors={loadingMajors}
-            submitting={submitting}
-            onStateChange={(s) => void handleStateChange(s)}
-            onCollegeChange={(id) => void handleCollegeChange(id)}
-            onDegreeChange={(d) => void handleDegreeChange(d)}
-            onFieldChange={handleFieldChange}
-            onSubmit={() => void runSimulation(input)}
-          />
+        <div className="tabs-bar" role="tablist" aria-label="Simulator views">
+          {([
+            { id: 'payday', label: t.tabPayday, Icon: Wallet },
+            { id: 'cliff', label: t.tabCliff, Icon: CalendarClock },
+            { id: 'math', label: t.tabMath, Icon: Scale },
+          ] as const).map(({ id, label, Icon }, idx) => (
+            <button
+              key={id}
+              id={`tab-${id}`}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === id}
+              aria-controls={`panel-${id}`}
+              tabIndex={activeTab === id ? 0 : -1}
+              className="tab-btn"
+              onClick={() => setActiveTab(id)}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
+            >
+              <Icon size={15} aria-hidden="true" />
+              <span>{label}</span>
+              {id === 'math' && pinned.length > 0 && (
+                <span className="badge-count tabular">{pinned.length}</span>
+              )}
+            </button>
+          ))}
+        </div>
 
-          <div>
-            {errorMsg && (
-              <div role="alert" className="notice-banner error" style={{ marginBottom: 16 }}>
-                <span>{errorMsg}</span>
-                <button
-                  type="button"
-                  className="secondary-btn"
-                  onClick={() => void runSimulation(input)}
-                >
-                  <RefreshCw size={14} aria-hidden="true" />
-                  <span>{t.apiErrorRetry}</span>
-                </button>
-              </div>
-            )}
+        {errorMsg && (
+          <div role="alert" className="notice-banner error" style={{ marginBottom: 14 }}>
+            <span>{errorMsg}</span>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => void runSimulation(input)}
+            >
+              <RefreshCw size={14} aria-hidden="true" />
+              <span>{t.simulateBtn}</span>
+            </button>
+          </div>
+        )}
 
-            {!simulation || !plan ? (
-              <div className="card loading-state">
-                <Loader2 size={22} className="spin" aria-hidden="true" />
-                <span>{t.updatingBtn}</span>
-              </div>
-            ) : (
-              <RealityDashboard
+        {plan?.outcome.kind === 'no-plan' && (
+          <div role="status" className="notice-banner warn" style={{ marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <AlertTriangle size={17} aria-hidden="true" />
+              <span>
+                <strong>{t.noPlanTitle}.</strong> {t.noPlanNote}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {!simulation || !plan ? (
+          <div className="card loading-state">
+            <Loader2 size={20} className="spin" aria-hidden="true" />
+            <span>{t.updatingBtn}</span>
+          </div>
+        ) : (
+          <>
+            <div
+              id="panel-payday"
+              role="tabpanel"
+              aria-labelledby="tab-payday"
+              hidden={activeTab !== 'payday'}
+            >
+              <PaydayRealityTab
                 lang={lang}
                 plan={plan}
                 sim={simulation}
                 city={activeCity}
                 lifestyle={lifestyle}
-                activeShockIds={activeShockIds}
-                preservedAidAmount={preservedAidAmount}
-                usedTwoStepScholarshipFlow={usedTwoStepFlow}
                 isPinned={isPinned}
                 onCityChange={setCityId}
                 onLifestyleChange={(key, value) =>
                   setLifestyle((prev) => ({ ...prev, [key]: value }))
                 }
+                onPinScenario={handlePinScenario}
+              />
+            </div>
+
+            <div
+              id="panel-cliff"
+              role="tabpanel"
+              aria-labelledby="tab-cliff"
+              hidden={activeTab !== 'cliff'}
+            >
+              <MonthSevenTab
+                lang={lang}
+                sim={simulation}
+                useGracePeriod={useGracePeriod}
+                activeShockIds={activeShockIds}
+                onToggleGracePeriod={() => setUseGracePeriod((v) => !v)}
                 onRepaymentModeChange={setRepaymentMode}
                 onToggleShock={(id) =>
                   setActiveShockIds((prev) =>
                     prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
                   )
                 }
-                onPinScenario={handlePinScenario}
-                onApplyQuickFix={() => void handleApplyQuickFix()}
               />
-            )}
-          </div>
-        </div>
+            </div>
 
-        <CompareDeck
-          lang={lang}
-          items={pinned}
-          onRemove={(id) => setPinned((prev) => prev.filter((p) => p.id !== id))}
-          onClearAll={() => setPinned([])}
-        />
+            <div
+              id="panel-math"
+              role="tabpanel"
+              aria-labelledby="tab-math"
+              hidden={activeTab !== 'math'}
+            >
+              <CollegeMathTab
+                lang={lang}
+                plan={plan}
+                sim={simulation}
+                preservedAidAmount={preservedAidAmount}
+                usedTwoStepScholarshipFlow={usedTwoStepFlow}
+                pinned={pinned}
+                onApplyQuickFix={() => void handleApplyQuickFix()}
+                onRemovePin={(id) => setPinned((prev) => prev.filter((p) => p.id !== id))}
+                onClearPins={() => setPinned([])}
+              />
+            </div>
+          </>
+        )}
       </main>
 
       <footer className="site-footer">

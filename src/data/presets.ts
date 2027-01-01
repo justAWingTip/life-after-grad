@@ -12,7 +12,8 @@ export interface PresetScenario {
   housingChoice: 'family' | 'roommates' | 'solo';
   foodChoice: 'cook' | 'balanced' | 'dining';
   transitChoice: 'transit' | 'car';
-  lifestyleChoice: 'minimal' | 'balanced' | 'social';
+  onParentsInsurance: boolean;
+  contribute401k: boolean;
   input: StudentInput;
 }
 
@@ -23,13 +24,14 @@ export const PRESET_SCENARIOS: PresetScenario[] = [
     badgeZh: '均衡州内理工',
     title: 'U of Minnesota · CS',
     titleZh: '明尼苏达大学 · 计算机',
-    subtitle: 'In-state public · Minneapolis',
+    subtitle: 'In-state · Minneapolis',
     subtitleZh: '州内公立 · 明尼阿波利斯',
     cityId: 'minneapolis',
     housingChoice: 'roommates',
     foodChoice: 'balanced',
     transitChoice: 'transit',
-    lifestyleChoice: 'balanced',
+    onParentsInsurance: true,
+    contribute401k: true,
     input: {
       collegeState: 'MN',
       collegeId: '174066',
@@ -47,16 +49,17 @@ export const PRESET_SCENARIOS: PresetScenario[] = [
   {
     id: 'nyu-econ',
     badge: 'Big-City Squeeze',
-    badgeZh: '大都会高压样本',
+    badgeZh: '纽约高压样本',
     title: 'NYU · Economics',
     titleZh: '纽约大学 · 经济学',
-    subtitle: 'Private tuition · New York City',
+    subtitle: 'Private · New York City',
     subtitleZh: '高学费私立 · 纽约市',
     cityId: 'new-york',
     housingChoice: 'roommates',
     foodChoice: 'balanced',
     transitChoice: 'transit',
-    lifestyleChoice: 'social',
+    onParentsInsurance: false,
+    contribute401k: true,
     input: {
       collegeState: 'NY',
       collegeId: '193900',
@@ -73,17 +76,18 @@ export const PRESET_SCENARIOS: PresetScenario[] = [
   },
   {
     id: 'ut-me',
-    badge: 'High ROI + Work-Study',
-    badgeZh: '高性价比 + 兼职',
+    badge: 'Work-Study ROI',
+    badgeZh: '兼职高性价比',
     title: 'UT Austin · MechE',
     titleZh: '德州奥斯汀 · 机械工程',
-    subtitle: 'In-state + $3.5k/yr job · Austin',
-    subtitleZh: '州内公立 + 校内兼职 · 奥斯汀',
+    subtitle: '+$3.5k/yr job · Austin',
+    subtitleZh: '+$3.5k/年兼职 · 奥斯汀',
     cityId: 'austin',
     housingChoice: 'roommates',
     foodChoice: 'cook',
     transitChoice: 'car',
-    lifestyleChoice: 'balanced',
+    onParentsInsurance: true,
+    contribute401k: true,
     input: {
       collegeState: 'TX',
       collegeId: '228778',
