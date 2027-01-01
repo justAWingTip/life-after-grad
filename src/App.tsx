@@ -48,6 +48,7 @@ export default function App() {
   const [loadingMajors, setLoadingMajors] = useState(false);
 
   const [plan, setPlan] = useState<PlanResponse | null>(null);
+  const [baselinePlan, setBaselinePlan] = useState<PlanResponse | null>(null);
   const [preservedAidAmount, setPreservedAidAmount] = useState(0);
   const [usedTwoStepFlow, setUsedTwoStepFlow] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -68,8 +69,12 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const requestSeq = useRef(0);
+  const baselineCacheRef = useRef<Map<string, PlanResponse>>(new Map());
   const toastTimer = useRef<number | null>(null);
   const t = UI_TEXT[lang];
+
+  const getBaselineKey = (s: StudentInput) =>
+    [s.collegeId, s.degreeType, s.major, s.homeState, s.housing, s.familyIncome].join('|');
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -110,6 +115,11 @@ export default function App() {
 
   const runSimulation = useCallback(async (studentInput: StudentInput) => {
     const seq = ++requestSeq.current;
+    const baseKey = getBaselineKey(studentInput);
+    const hasExtraFunding =
+      studentInput.parentContribution > 0 ||
+      studentInput.workContribution > 0 ||
+      studentInput.externalScholarship > 0;
     setSubmitting(true);
     setErrorMsg(null);
     try {
@@ -118,6 +128,30 @@ export default function App() {
       setPlan(res.plan);
       setPreservedAidAmount(res.preservedAidAmount);
       setUsedTwoStepFlow(res.usedTwoStepScholarshipFlow);
+
+      if (!hasExtraFunding) {
+        baselineCacheRef.current.set(baseKey, res.plan);
+        setBaselinePlan(res.plan);
+      } else {
+        const cached = baselineCacheRef.current.get(baseKey);
+        if (cached) {
+          setBaselinePlan(cached);
+        } else {
+          void generateLoanPlan({
+            ...studentInput,
+            parentContribution: 0,
+            workContribution: 0,
+            externalScholarship: 0,
+          })
+            .then((baseRes) => {
+              baselineCacheRef.current.set(baseKey, baseRes.plan);
+              if (seq === requestSeq.current) {
+                setBaselinePlan(baseRes.plan);
+              }
+            })
+            .catch(() => {});
+        }
+      }
     } catch (err) {
       if (seq !== requestSeq.current) return;
       if (err instanceof GradBuddyApiError) {
@@ -250,6 +284,29 @@ export default function App() {
       useGracePeriod
     );
   }, [plan, activeCity, lifestyle, repaymentMode, activeShockIds, useGracePeriod]);
+
+  const baselineSim = useMemo(() => {
+    if (!baselinePlan) return null;
+    return simulateFirstYearBudget(
+      baselinePlan,
+      activeCity,
+      lifestyle,
+      repaymentMode,
+      activeShockIds,
+      useGracePeriod
+    );
+  }, [baselinePlan, activeCity, lifestyle, repaymentMode, activeShockIds, useGracePeriod]);
+
+  const handleToggleActionMove = async (
+    field: 'workContribution' | 'externalScholarship' | 'parentContribution',
+    targetAmount: number
+  ) => {
+    const nextVal = input[field] > 0 ? 0 : targetAmount;
+    const nextInput: StudentInput = { ...input, [field]: nextVal };
+    setActivePresetId(null);
+    setInput(nextInput);
+    await runSimulation(nextInput);
+  };
 
   const currentPinId = useMemo(() => {
     if (!plan || !simulation) return '';
@@ -439,6 +496,9 @@ export default function App() {
                   lang={lang}
                   plan={plan}
                   sim={simulation}
+                  baselineSim={baselineSim}
+                  input={input}
+                  submitting={submitting}
                   city={activeCity}
                   lifestyle={lifestyle}
                   isPinned={isPinned}
@@ -446,6 +506,7 @@ export default function App() {
                   onLifestyleChange={(key, value) =>
                     setLifestyle((prev) => ({ ...prev, [key]: value }))
                   }
+                  onToggleActionMove={(field, amt) => void handleToggleActionMove(field, amt)}
                   onPinScenario={handlePinScenario}
                 />
               </div>

@@ -1546,3 +1546,200 @@ dialog.aid-dialog[open]:where(:not([data-closing]))::backdrop {
     grid-template-columns: 1fr;
   }
 }
+
+/* Buy Back Your Morning Strip */
+.buyback-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-left: 3px solid var(--emerald);
+}
+
+.buyback-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.move-pill {
+  text-align: left;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 140ms var(--ease-out-snappy);
+}
+
+.move-pill:hover:not(:disabled) {
+  border-color: var(--emerald);
+  background: #f4faf7;
+}
+
+.move-pill.active {
+  background: var(--emerald-soft);
+  border-color: var(--emerald);
+  box-shadow: 0 0 0 1px var(--emerald);
+}
+
+.move-pill:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .move-pill:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+}
+
+.move-pill-title {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.move-pill-sub {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--emerald);
+  font-weight: 600;
+}
+
+.move-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.move-pill.active .move-check {
+  background: var(--emerald);
+  border-color: var(--emerald);
+}
+
+.reclaimed-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, #e6f4ee 0%, #f1f9f5 100%);
+  border: 1px solid #b4d9c8;
+  font-size: 0.84rem;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: panel-in 240ms var(--ease-out-snappy);
+  }
+}
+
+.reclaimed-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reclaimed-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #1c5f47;
+}
+
+.reclaimed-val {
+  font-weight: 700;
+  color: #114734;
+}
+
+.buyback-hint {
+  margin: 0;
+  font-size: 0.81rem;
+  color: var(--muted);
+}
+
+/* Debt-Free Day Finish Line Banner */
+.freedom-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px 17px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #f3faf6 0%, #f9f6ee 100%);
+  border: 1px solid #cbe2d7;
+  margin-bottom: 14px;
+}
+
+.freedom-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.freedom-age {
+  margin: 2px 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.38rem, 1.15rem + 0.7vw, 1.78rem);
+  font-weight: 400;
+  color: #124c37;
+  line-height: 1.15;
+}
+
+.freedom-raise-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--emerald);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.freedom-sub {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink);
+}
+
+.dream-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.dream-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid #cde0d6;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #1b5a42;
+}
+
+.milestone-divider {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+
+@media (max-width: 860px) {
+  .buyback-pills {
+    grid-template-columns: 1fr;
+  }
+}

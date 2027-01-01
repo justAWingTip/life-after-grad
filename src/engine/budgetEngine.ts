@@ -109,6 +109,26 @@ export interface LifeMilestones {
   safetyNetMonths: number | null;
 }
 
+export interface FreedomDayMetrics {
+  debtFreeAge: number;
+  debtFreeYear: number;
+  isDebtFreeAtGrad: boolean;
+  instantMonthlyRaise: number;
+  instantAnnualRaise: number;
+  monthsToPaidOffCar: number | null;
+  yearsToDownPayment: number | null;
+  tripsPerYear: number;
+}
+
+export interface ReclaimedDelta {
+  minutesReclaimed: number;
+  fromClock: string;
+  toClock: string;
+  monthsSooner: number;
+  totalSaved: number;
+  weeklyCashGained: number;
+}
+
 export interface BudgetSimulation {
   grossAnnual: number;
   grossMonthly: number;
@@ -151,6 +171,7 @@ export interface BudgetSimulation {
   ownPaycheckTime: string;
   landlordCheck: LandlordCheck;
   milestones: LifeMilestones;
+  freedomDay: FreedomDayMetrics;
 
   timeline: TimelinePoint[];
   endingBalance12Mo: number;
@@ -457,6 +478,27 @@ export function simulateFirstYearBudget(
   else if (surplusMonthly < 1300) comfortTier = 'comfortable';
   else comfortTier = 'thriving';
 
+  const isDebtFreeAtGrad = selectedRepayment.totalBorrowed < 1;
+  const freedomDay: FreedomDayMetrics = {
+    debtFreeAge: isDebtFreeAtGrad ? 22 : 22 + Math.ceil(selectedRepayment.payoffMonths / 12),
+    debtFreeYear: isDebtFreeAtGrad ? BASE_GRAD_YEAR : selectedRepayment.debtFreeYear,
+    isDebtFreeAtGrad,
+    instantMonthlyRaise: selectedRepayment.monthlyPayment,
+    instantAnnualRaise: Math.round(selectedRepayment.monthlyPayment * 12),
+    monthsToPaidOffCar:
+      selectedRepayment.monthlyPayment > 0
+        ? Math.ceil(18000 / selectedRepayment.monthlyPayment)
+        : null,
+    yearsToDownPayment:
+      selectedRepayment.monthlyPayment > 0
+        ? Number((40000 / (selectedRepayment.monthlyPayment * 12)).toFixed(1))
+        : null,
+    tripsPerYear:
+      selectedRepayment.monthlyPayment > 0
+        ? Math.max(1, Math.floor((selectedRepayment.monthlyPayment * 12) / 1500))
+        : 0,
+  };
+
   return {
     grossAnnual,
     grossMonthly,
@@ -494,6 +536,7 @@ export function simulateFirstYearBudget(
     ownPaycheckTime,
     landlordCheck,
     milestones,
+    freedomDay,
     timeline,
     endingBalance12Mo,
     lowestBalance12Mo,
@@ -511,4 +554,32 @@ export function formatMoney(amount: number, showSign = false): string {
   if (amount < -0.5) return `-${formatted}`;
   if (showSign && amount > 0.5) return `+${formatted}`;
   return formatted;
+}
+
+export function computeReclaimedDelta(
+  current: BudgetSimulation,
+  baseline: BudgetSimulation | null
+): ReclaimedDelta | null {
+  if (!baseline) return null;
+  const minutesReclaimed = Math.round(baseline.workForLoanMinutes - current.workForLoanMinutes);
+  const monthsSooner = Math.round(
+    baseline.selectedRepayment.payoffMonths - current.selectedRepayment.payoffMonths
+  );
+  const totalSaved = Math.round(
+    baseline.selectedRepayment.totalCost - current.selectedRepayment.totalCost
+  );
+  const weeklyCashGained = current.weeklyFreeCash - baseline.weeklyFreeCash;
+
+  if (totalSaved <= 50 && minutesReclaimed <= 0 && monthsSooner <= 0 && weeklyCashGained <= 1) {
+    return null;
+  }
+
+  return {
+    minutesReclaimed: Math.max(0, minutesReclaimed),
+    fromClock: baseline.ownPaycheckTime,
+    toClock: current.ownPaycheckTime,
+    monthsSooner: Math.max(0, monthsSooner),
+    totalSaved: Math.max(0, totalSaved),
+    weeklyCashGained,
+  };
 }

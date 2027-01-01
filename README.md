@@ -4,7 +4,7 @@
 
 Built for **Cosmo Hacks 2026** (Middle/High School Division + GradBuddy Track).
 
-Most college cost calculators stop at total debt. **LifeAfterGrad** turns real tuition, estimated financial aid, projected starting salary, and repayment schedules from the live **GradBuddy Plan API** into a focused, 3-tab simulator of what life at age 22 actually feels like.
+Most college cost calculators stop at total debt. **LifeAfterGrad** lets students *test age 22 before signing at 18* — turning real tuition, aid, salaries, and loan plans from the live **GradBuddy Plan API** into both vivid daily reality **and** concrete hope for buying back your freedom.
 
 ## Three Focused Tabs
 
@@ -13,8 +13,9 @@ Most college cost calculators stop at total debt. **LifeAfterGrad** turns real t
 - **9–5 Workday Clock**: translates your loan payment into the exact time each morning you start earning for yourself (e.g. `11:20 AM`).
 - **The Friday Night Test**: puts weekly leftover cash in real context (dinner with coworkers, coffees, Ubers, or deficit warning).
 - **Landlord Approval Check**: applies real screening rules (**40× Annual** in NYC, **3× Monthly** elsewhere) plus move-in deposit cash needed.
-- **Everyday Choices & Hidden Age-22 Deductions**: housing (`With Parents` / `3B1B w/ 2 Roommates` / `Walk-Up Studio`), food (`Sunday Meal Prep` / `$16 Lunch + Weekends` / `Delivery & Coffee`), commute (`Subway / Bus Pass` / `Used Car + Insurance`), **Parents' Health Plan (<26)**, and **4% 401(k) Match**.
-- **Year-1 Milestones**: time needed for a `$420` Thanksgiving flight home, move-in deposit, and a 3-month safety net.
+- **Buy Back Your Morning**: toggle small pre-signing moves (`Campus Job +$3,500/yr`, `1 External Scholarship +$3,000/yr`, `Summer Job / Family Help +$2,000/yr`) and immediately see minutes reclaimed each morning, months shaved off debt, and total dollars saved vs. baseline.
+- **Your Finish Line: Debt-Free Day**: shows the exact age & year your loans end, the instant "raise" you give yourself when payments stop, and what that money unlocks (paid-off car, travel, home down payment) — alongside Year-1 milestone progress bars.
+- **Everyday Choices & Hidden Age-22 Deductions**: housing, food, commute, **Parents' Health Plan (<26)**, and **4% 401(k) Match**.
 
 ### 2. Month-7 Cliff
 - **6-Month Federal Grace Period Illusion**: toggle federal grace period ON/OFF to see Months 1–6 breathing room vs. the Month-7 repayment drop.

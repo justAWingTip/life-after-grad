@@ -1,26 +1,43 @@
 import { useState } from 'react';
 import {
   Bookmark,
+  Car,
   Check,
   Clock,
   Home,
+  KeyRound,
+  Plane,
+  Sparkles,
+  Sunrise,
   UtensilsCrossed,
 } from 'lucide-react';
 import { CITIES, CityProfile } from '../data/cities';
-import { BudgetSimulation, formatMoney, LifestyleState } from '../engine/budgetEngine';
+import {
+  BudgetSimulation,
+  computeReclaimedDelta,
+  formatMoney,
+  LifestyleState,
+} from '../engine/budgetEngine';
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber';
 import { Lang, TIER_COPY, UI_TEXT } from '../i18n/translations';
-import { PlanResponse } from '../types/gradbuddy';
+import { PlanResponse, StudentInput } from '../types/gradbuddy';
 
 interface PaydayRealityTabProps {
   lang: Lang;
   plan: PlanResponse;
   sim: BudgetSimulation;
+  baselineSim: BudgetSimulation | null;
+  input: StudentInput;
+  submitting: boolean;
   city: CityProfile;
   lifestyle: LifestyleState;
   isPinned: boolean;
   onCityChange: (cityId: string) => void;
   onLifestyleChange: <K extends keyof LifestyleState>(key: K, value: LifestyleState[K]) => void;
+  onToggleActionMove: (
+    field: 'workContribution' | 'externalScholarship' | 'parentContribution',
+    targetAmount: number
+  ) => void;
   onPinScenario: () => void;
 }
 
@@ -49,15 +66,20 @@ export function PaydayRealityTab({
   lang,
   plan,
   sim,
+  baselineSim,
+  input,
+  submitting,
   city,
   lifestyle,
   isPinned,
   onCityChange,
   onLifestyleChange,
+  onToggleActionMove,
   onPinScenario,
 }: PaydayRealityTabProps) {
   const t = UI_TEXT[lang];
   const [hoveredSeg, setHoveredSeg] = useState<string | null>(null);
+  const reclaimed = computeReclaimedDelta(sim, baselineSim);
 
   const animWeekly = useAnimatedNumber(sim.weeklyFreeCash, 300);
   const animMonthly = useAnimatedNumber(sim.surplusMonthly, 300);
@@ -323,6 +345,91 @@ export function PaydayRealityTab({
         </article>
       </section>
 
+      {/* Buy Back Your Morning Strip */}
+      <section className="card buyback-card" aria-label={t.buyBackTitle}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+          <div>
+            <h2 className="section-heading" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+              <Sunrise size={18} color="#1c7c59" aria-hidden="true" />
+              <span>{t.buyBackTitle}</span>
+            </h2>
+            <p className="section-sub">{t.buyBackSub}</p>
+          </div>
+        </div>
+
+        <div className="buyback-pills">
+          {([
+            {
+              field: 'workContribution' as const,
+              title: t.moveJob,
+              amt: 3500,
+              active: input.workContribution > 0,
+              sub: input.workContribution > 0 ? `+${formatMoney(input.workContribution)}/yr` : '+$3,500/yr',
+            },
+            {
+              field: 'externalScholarship' as const,
+              title: t.moveScholarship,
+              amt: 3000,
+              active: input.externalScholarship > 0,
+              sub: input.externalScholarship > 0 ? `+${formatMoney(input.externalScholarship)}/yr` : '+$3,000/yr',
+            },
+            {
+              field: 'parentContribution' as const,
+              title: t.moveFamily,
+              amt: 2000,
+              active: input.parentContribution > 0,
+              sub: input.parentContribution > 0 ? `+${formatMoney(input.parentContribution)}/yr` : '+$2,000/yr',
+            },
+          ]).map((move) => (
+            <button
+              key={move.field}
+              type="button"
+              className={`move-pill${move.active ? ' active' : ''}`}
+              aria-pressed={move.active}
+              disabled={submitting}
+              onClick={() => onToggleActionMove(move.field, move.amt)}
+            >
+              <span>
+                <span className="move-pill-title">{move.title}</span>
+                <span className="move-pill-sub tabular">{move.sub}</span>
+              </span>
+              <span className="move-check" aria-hidden="true">
+                {move.active && <Check size={13} />}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {reclaimed ? (
+          <div role="status" className="reclaimed-bar tabular">
+            {reclaimed.minutesReclaimed > 0 && (
+              <span className="reclaimed-stat">
+                <span className="reclaimed-label">{t.clockReclaimedLabel}:</span>
+                <span className="reclaimed-val">
+                  {reclaimed.fromClock} → {reclaimed.toClock} (−{reclaimed.minutesReclaimed}m)
+                </span>
+              </span>
+            )}
+            {reclaimed.monthsSooner > 0 && (
+              <span className="reclaimed-stat">
+                <span className="reclaimed-label">{t.debtFreeEarlierLabel}:</span>
+                <span className="reclaimed-val">
+                  {reclaimed.monthsSooner} {t.monthsUnit}
+                </span>
+              </span>
+            )}
+            {reclaimed.totalSaved > 50 && (
+              <span className="reclaimed-stat">
+                <span className="reclaimed-label">{t.staysYoursLabel}:</span>
+                <span className="reclaimed-val">+{formatMoney(reclaimed.totalSaved)}</span>
+              </span>
+            )}
+          </div>
+        ) : (
+          <p className="buyback-hint">{t.buyBackPrompt}</p>
+        )}
+      </section>
+
       {/* Everyday Choices + Hidden Age-22 Deductions */}
       <section className="card" aria-label={t.lifeChoicesTitle}>
         <h2 className="section-heading">{t.lifeChoicesTitle}</h2>
@@ -438,12 +545,81 @@ export function PaydayRealityTab({
         </div>
       </section>
 
-      {/* Year-1 Milestones */}
-      <section className="card" aria-label={t.milestoneTitle}>
-        <h3 className="section-heading" style={{ fontSize: '1.1rem' }}>
-          {t.milestoneTitle}
-        </h3>
-        <div className="milestones-grid tabular">
+      {/* Finish Line: Debt-Free Day + Year-1 Milestones */}
+      <section className="card" aria-label={t.freedomHeading}>
+        <div className="freedom-banner">
+          <div className="freedom-top">
+            <div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--emerald)' }}>
+                <Sparkles size={13} aria-hidden="true" />
+                <span>{t.freedomHeading}</span>
+              </div>
+              <p className="freedom-age tabular">
+                {sim.freedomDay.isDebtFreeAtGrad
+                  ? t.freedomAtGrad
+                  : lang === 'en'
+                    ? `Age ${sim.freedomDay.debtFreeAge} (${sim.freedomDay.debtFreeYear})`
+                    : `${sim.freedomDay.debtFreeAge} 岁（${sim.freedomDay.debtFreeYear} 年）`}
+              </p>
+            </div>
+            {!sim.freedomDay.isDebtFreeAtGrad && sim.freedomDay.instantMonthlyRaise > 0 && (
+              <span className="freedom-raise-pill tabular">
+                {lang === 'en'
+                  ? `Instant +${formatMoney(sim.freedomDay.instantMonthlyRaise)}/mo raise`
+                  : `当天相当于涨薪 +${formatMoney(sim.freedomDay.instantMonthlyRaise)}/月`}
+              </span>
+            )}
+          </div>
+
+          <p className="freedom-sub tabular">
+            {sim.freedomDay.isDebtFreeAtGrad
+              ? t.freedomAtGradSub
+              : lang === 'en'
+                ? `That month, your last loan payment stops — giving you +${formatMoney(sim.freedomDay.instantAnnualRaise)}/yr back for life.`
+                : `那天最后一笔学贷清零，每年立刻多出 +${formatMoney(sim.freedomDay.instantAnnualRaise)} 完全归你自己支配。`}
+          </p>
+
+          {!sim.freedomDay.isDebtFreeAtGrad && sim.freedomDay.instantMonthlyRaise > 0 && (
+            <div className="dream-chips tabular">
+              {sim.freedomDay.monthsToPaidOffCar && (
+                <span className="dream-chip">
+                  <Car size={13} aria-hidden="true" />
+                  <span>
+                    {lang === 'en'
+                      ? `${sim.freedomDay.monthsToPaidOffCar} mo → $18k paid-off car`
+                      : `${sim.freedomDay.monthsToPaidOffCar} 个月全款提 $18k 车`}
+                  </span>
+                </span>
+              )}
+              {sim.freedomDay.tripsPerYear > 0 && (
+                <span className="dream-chip">
+                  <Plane size={13} aria-hidden="true" />
+                  <span>
+                    {lang === 'en'
+                      ? `${sim.freedomDay.tripsPerYear} big trips/yr`
+                      : `每年 ${sim.freedomDay.tripsPerYear} 次远行`}
+                  </span>
+                </span>
+              )}
+              {sim.freedomDay.yearsToDownPayment && (
+                <span className="dream-chip">
+                  <KeyRound size={13} aria-hidden="true" />
+                  <span>
+                    {lang === 'en'
+                      ? `${sim.freedomDay.yearsToDownPayment} yrs → $40k down payment`
+                      : `${sim.freedomDay.yearsToDownPayment} 年攒出 $40k 首付`}
+                  </span>
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="milestone-divider">
+          <h3 className="section-heading" style={{ fontSize: '1.06rem' }}>
+            {t.milestoneTitle}
+          </h3>
+          <div className="milestones-grid tabular">
           <div className="milestone-item">
             <span className="milestone-label">{t.flightLabel}</span>
             <span className="milestone-value">
@@ -510,6 +686,7 @@ export function PaydayRealityTab({
                 }}
               />
             </div>
+          </div>
           </div>
         </div>
       </section>
