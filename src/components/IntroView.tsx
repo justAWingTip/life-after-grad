@@ -7,52 +7,67 @@ import { PlanResponse } from '../types/gradbuddy';
 interface IntroViewProps {
   lang: Lang;
   onToggleLang: () => void;
-  onEnterSimulator: (tab?: 'life' | 'compare') => void;
+  onEnterSimulator: (tab?: 'life' | 'compare' | 'traps') => void;
   onPickPresetAndEnter: (preset: PresetScenario) => void;
   dataReady: boolean;
   previewPlan: PlanResponse | null;
   previewSim: BudgetSimulation | null;
 }
 
+const CHAPTER_STEPS = {
+  en: [
+    { num: '01', title: 'The Offer', sub: 'Where we start', tab: null },
+    { num: '02', title: 'Your Numbers', sub: 'Run your school', tab: 'life' as const },
+    { num: '03', title: 'Between the Lines', sub: 'Compare & reality', tab: 'compare' as const },
+    { num: '04', title: 'Eyes Open', sub: 'Decide & talk', tab: 'traps' as const },
+  ],
+  zh: [
+    { num: '01', title: '引入', sub: '录取信之外', tab: null },
+    { num: '02', title: '真实计算', sub: '算清你的账', tab: 'life' as const },
+    { num: '03', title: '对比与现实', sub: '看见全貌', tab: 'compare' as const },
+    { num: '04', title: '清醒出发', sub: '带走方案', tab: 'traps' as const },
+  ],
+} as const;
+
 const CONTRAST_ITEMS = {
   en: [
     {
       num: '01',
-      letter: '$48,000 in student loans',
+      letter: 'Four years of loan totals',
       reality:
-        'Clocking in at 9:00 AM and working until 11:15 AM every single day just for your lender — before earning $1 for yourself.',
+        'What that number feels like on a normal Tuesday morning, once your first paycheck starts paying it back.',
     },
     {
       num: '02',
-      letter: '6-month federal grace period',
+      letter: 'A 6-month federal grace period',
       reality:
-        'Signing a 12-month apartment lease because Month 1 feels affordable — then getting hit in Month 7 when loan bills finally wake up.',
+        'Half a year where bills stay quiet, right when most grads sign their very first 12-month apartment lease.',
     },
     {
       num: '03',
-      letter: '"Just follow your dream — you\'ll figure it out"',
+      letter: 'A starting salary by major',
       reality:
-        "Staying in a toxic first job because next month's loan bill won't wait, or asking your parents to cosign your apartment.",
+        'What stays yours after taxes, city rent, and monthly loans, and how long it takes to build a three-month cushion.',
     },
   ],
   zh: [
     {
       num: '01',
-      letter: '贷款 $48,000',
+      letter: '一纸四年总借款',
       reality:
-        '每天早上 9 点打卡，白替学贷干到 11 点 15 分，才开始给自己赚第一块钱。',
+        '换算成每个普通工作日的早晨，从打卡到几点才算开始为自己赚第一块钱。',
     },
     {
       num: '02',
-      letter: '6 个月联邦宽限期',
+      letter: '毕业后六个月宽限期',
       reality:
-        '前半年误以为租得起好房子签了一年死租约，第 7 个月账单砸下来直接透支。',
+        '账单安静半年的窗口期，刚好也是很多人签下第一份一年租约的时候。',
     },
     {
       num: '03',
-      letter: '“先追梦，以后总有办法”',
+      letter: '专业平均起薪',
       reality:
-        '遇到折磨人的第一份工作不敢辞，22 岁租房还得求爸妈担保。',
+        '扣掉税、房租和月供之后，每周真正属于你的生活费，以及攒够三个月缓冲需要多久。',
     },
   ],
 } as const;
@@ -80,7 +95,7 @@ export function IntroView({
         </div>
 
         <span className="masthead-meta mono">
-          {lang === 'en' ? 'MAY 1 REALITY CHECK · LIVE DATA' : '5 月 1 日前 · 实时数据测算'}
+          {lang === 'en' ? 'CHAPTER 01 / 04 · LIVE GRADBUDDY DATA' : '第 01 / 04 章 · 实时数据'}
         </span>
 
         <nav aria-label={lang === 'en' ? 'Utilities' : '快捷操作'} className="masthead-actions">
@@ -104,11 +119,39 @@ export function IntroView({
         </nav>
       </header>
 
+      <nav
+        className="chapter-ribbon"
+        aria-label={lang === 'en' ? 'Story chapters' : '阅读章节'}
+      >
+        {CHAPTER_STEPS[lang].map((step) => {
+          const isCurrent = step.tab === null;
+          return (
+            <button
+              key={step.num}
+              type="button"
+              className={`chapter-step${isCurrent ? ' is-current' : ''}`}
+              aria-current={isCurrent ? 'step' : undefined}
+              onClick={() => {
+                if (step.tab === null) {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                  onEnterSimulator(step.tab);
+                }
+              }}
+            >
+              <span className="chapter-num mono">{step.num}</span>
+              <span className="chapter-title">{step.title}</span>
+              <span className="chapter-sub">{step.sub}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       <main>
         <section className="intro-hero-grid">
           <div className="intro-hero-copy">
             <div className="intro-kicker-row">
-              <span className="mono-eyebrow">00 / {t.introKicker}</span>
+              <span className="mono-eyebrow">{t.introKicker}</span>
             </div>
 
             <h1 className="intro-title">{t.introTitle}</h1>
@@ -136,7 +179,7 @@ export function IntroView({
           <aside className="specimen-card" aria-label="Live sample offer">
             <div className="specimen-head">
               <span className="mono-label">
-                {lang === 'en' ? 'LIVE SPECIMEN' : '实时样本'}
+                {lang === 'en' ? 'LIVE PREVIEW · SAMPLE' : '实时预览 · 真实样本'}
               </span>
               <span className={`specimen-status${dataReady ? ' ready' : ''}`}>
                 <span className="status-dot" aria-hidden="true" />
@@ -198,10 +241,17 @@ export function IntroView({
               onClick={() => onEnterSimulator('life')}
             >
               <span>
-                {lang === 'en' ? 'Inspect full offer breakdown' : '展开完整 22 岁账单'}
+                {lang === 'en'
+                  ? 'Walk through this offer in Chapter 02'
+                  : '进入第二章，拆开这份账单'}
               </span>
               <ArrowRight size={13} strokeWidth={1.7} aria-hidden="true" />
             </button>
+            <p className="specimen-hint">
+              {lang === 'en'
+                ? 'You can swap in your own school right away.'
+                : '进去后可直接换成你自己的学校。'}
+            </p>
           </aside>
         </section>
 
@@ -254,6 +304,24 @@ export function IntroView({
               </button>
             ))}
           </div>
+        </section>
+
+        <section className="intro-transition-bar" aria-label={lang === 'en' ? 'Next chapter' : '下一章'}>
+          <p className="intro-transition-copy">
+            {lang === 'en'
+              ? 'Every dream deserves clear numbers. Next, put your own school on the table.'
+              : '每个梦想都值得被认真算清。下一步，把你自己的学校放进账本里。'}
+          </p>
+          <button
+            type="button"
+            className="btn-primary intro-cta-main"
+            onClick={() => onEnterSimulator('life')}
+          >
+            <span>
+              {lang === 'en' ? 'Continue to Chapter 02' : '继续进入第二章'}
+            </span>
+            <ArrowRight size={15} strokeWidth={1.7} aria-hidden="true" />
+          </button>
         </section>
       </main>
 
